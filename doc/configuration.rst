@@ -257,8 +257,8 @@ Currently available are:
   for details.
 
 ``siglent``
-  Controls *Siglent SPD3000X* series modules via the `vxi11 Python module
-  <https://pypi.org/project/python-vxi11/>`_.
+  Controls *Siglent SPD3000X* series modules via the `PyVISA Python module
+  <https://pypi.org/project/PyVISA/>`_ (with the ``pyvisa-py`` backend).
 
 ``simplerest``
   This is a generic backend for PDU implementations which can be controlled via

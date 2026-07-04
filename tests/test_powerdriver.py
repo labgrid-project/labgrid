@@ -315,7 +315,7 @@ class TestNetworkPowerDriver:
         import labgrid.driver.power.tapo
 
     def test_import_backend_siglent(self):
-        pytest.importorskip("vxi11")
+        pytest.importorskip("pyvisa")
         import labgrid.driver.power.siglent
 
     def test_import_backend_poe_mib(self):

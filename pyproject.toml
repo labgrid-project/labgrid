@@ -60,6 +60,10 @@ doc = [
 ]
 docker = ["docker>=5.0.2"]
 graph = ["graphviz>=0.17.0"]
+joulescope = [
+    "pyjoulescope_driver>=1.9.0",
+    "pyjls>=0.11.0",
+]
 kasa = ["python-kasa>=0.7.0"]
 laa = ["laam"]
 modbus = ["pyModbusTCP>=0.2.0"]
@@ -76,7 +80,7 @@ vxi11 = ["python-vxi11>=0.9"]
 xena = ["xenavalkyrie>=3.0.1"]
 deb = ["labgrid[modbus,onewire,snmp]"]
 dev = [
-    "labgrid[doc,docker,graph,kasa,modbus,modbusrtu,mqtt,netgear,onewire,pyvisa,snmp,vxi11]",
+    "labgrid[doc,docker,graph,joulescope,kasa,modbus,modbusrtu,mqtt,netgear,onewire,pyvisa,snmp,vxi11]",
 
     # additional dev dependencies
     "psutil>=5.8.0",
@@ -222,6 +226,7 @@ include = [
   "**/pyproject.toml",
   "examples/**/*.py",
   "labgrid/driver/httpvideodriver.py",
+  "labgrid/driver/joulescopedriver.py",
   "labgrid/driver/manualswitchdriver.py",
   "labgrid/driver/openfpgaloaderdriver.py",
   "labgrid/driver/common.py",
@@ -234,7 +239,9 @@ include = [
   "labgrid/protocol/**/*.py",
   "labgrid/remote/**/*.py",
   "labgrid/resource/httpvideostream.py",
+  "labgrid/resource/joulescope.py",
   "labgrid/resource/provider.py",
+  "labgrid/util/agents/joulescope.py",
   "labgrid/util/agents/network_interface.py",
   "labgrid/util/agents/usb_hid_relay.py",
   "labgrid/util/exceptions.py",

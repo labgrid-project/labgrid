@@ -502,6 +502,65 @@ class USBPowerPortExport(USBGenericExport):
 
 
 @attr.s(eq=False)
+class USBResetPortExport(USBGenericExport):
+    """ResourceExport for ports used by bcu"""
+
+    def __attrs_post_init__(self):
+        super().__attrs_post_init__()
+
+    def _get_params(self):
+        """Helper function to return parameters"""
+        return {
+            'host': self.host,
+            'busnum': self.local.busnum,
+            'devnum': self.local.devnum,
+            'path': self.local.path,
+            'vendor_id': self.local.vendor_id,
+            'model_id': self.local.model_id,
+            'board': self.local.board,
+        }
+
+@attr.s(eq=False)
+class USBDebuggerExport(USBGenericExport):
+    """ResourceExport for USB JTAG/SWD debug probes
+
+    In addition to the generic USB parameters, this exports the probe's USB
+    serial number. Tools such as LinkServer and pyocd need it to select one
+    specific probe when several are attached to the exporter.
+    """
+
+    def __attrs_post_init__(self):
+        super().__attrs_post_init__()
+
+    def _get_params(self):
+        """Helper function to return parameters"""
+        params = super()._get_params()
+        params["usb_serial"] = self.local.usb_serial
+        return params
+
+
+@attr.s(eq=False)
+class AcronameSwitchExport(USBGenericExport):
+    """ResourceExport for acroname device  used by brainstem"""
+
+    def __attrs_post_init__(self):
+        super().__attrs_post_init__()
+
+
+    def _get_params(self):
+        """Helper function to return parameters"""
+        return {
+            'acroname_serial': self.local.acroname_serial,
+            'busnum': self.local.busnum,
+            'devnum': self.local.devnum,
+            'path': self.local.path,
+            'host': self.host,
+            'vendor_id': self.local.vendor_id,
+            'model_id': self.local.model_id,
+        }
+
+
+@attr.s(eq=False)
 class USBDeditecRelaisExport(USBGenericExport):
     """ResourceExport for outputs on deditec relais"""
 
@@ -611,7 +670,7 @@ exports["SigrokUSBSerialDevice"] = USBSigrokExport
 exports["USBSDMuxDevice"] = USBSDMuxExport
 exports["USBSDWireDevice"] = USBSDWireExport
 exports["USBSDWire3Device"] = USBSDWire3Export
-exports["USBDebugger"] = USBGenericExport
+exports["USBDebugger"] = USBDebuggerExport
 exports["USBHub"] = USBGenericRemoteExport
 exports["USBMassStorage"] = USBGenericExport
 exports["USBVideo"] = USBGenericExport

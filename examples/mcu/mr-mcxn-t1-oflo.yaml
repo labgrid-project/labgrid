@@ -1,0 +1,55 @@
+# MR-MCXN-T1 hub with the Optical Flow shield (MCXN947, Zephyr + MCUboot).
+#
+# The same layout applies to the MR-MCXN-T1-GNSS and MR-MCXN-T1-IO shields,
+# only the images differ.
+#
+# Two USB connections are involved:
+#   1. the MCU-Link-MR on-board probe, used for flash and debug (USBDebugger)
+#   2. the board's own console, which rides USB CDC-ACM on the MCXN947 native
+#      USB and enumerates as /dev/ttyACM* at 115200 - separate from the probe's
+#      VCOM (USBSerialPort)
+#
+# There is no controllable power supply, so MCUStrategy uses a probe reset
+# instead of a power cycle.
+#
+# Every example is a sysbuild build producing two images, flashed at absolute
+# addresses with LinkServer:
+#
+#   LinkServer flash MCXN947 load --addr 0x10000000 mcuboot.bin
+#   LinkServer flash MCXN947 load --addr 0x10014000 zephyr.signed.bin
+#
+# Note the signed application must go to the slot0 address 0x10014000 (flash
+# base + slot0 offset 0x14000). MCUboot lives at the flash base and chainloads
+# the signed image from slot0; writing an unsigned image at 0x10000000 will not
+# boot. The bootloader is usually programmed once, and only the application is
+# updated during development.
+targets:
+  main:
+    resources:
+      USBSerialPort:
+        # the CDC-ACM console on the MCXN947 native USB, not the probe VCOM
+        match:
+          ID_SERIAL_SHORT: 'CONSOLE-SERIAL'
+      USBDebugger:
+        # the MCU-Link-MR on-board probe
+        match:
+          ID_SERIAL_SHORT: 'MCULINK-SERIAL'
+    drivers:
+      SerialDriver: {}
+      ShellDriver:
+        prompt: 'uart:~\$ '
+        login_prompt: ''
+        username: ''
+      LinkServerDriver:
+        device: 'MCXN947'
+        images:
+          - addr: '0x10000000'
+            image: 'mcuboot'
+          - addr: '0x10014000'
+            image: 'signed_app'
+      MCUStrategy: {}
+images:
+  mcuboot: 'bin/mr-mcxn-t1/zephyr/oflo/optical_flow/mcuboot.bin'
+  signed_app: 'bin/mr-mcxn-t1/zephyr/oflo/optical_flow/zephyr.signed.bin'
+tools:
+  linkserver: 'LinkServer'

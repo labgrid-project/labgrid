@@ -435,7 +435,18 @@ class NetworkUSBTMC(RemoteUSBResource):
 @target_factory.reg_resource
 @attr.s(eq=False)
 class NetworkUSBDebugger(RemoteUSBResource):
-    """The NetworkUSBDebugger describes a remotely accessible USB JTAG/Debugger device"""
+    """The NetworkUSBDebugger describes a remotely accessible USB JTAG/Debugger device
+
+    Args:
+        usb_serial (str): USB serial number of the probe, used by tools such as
+            LinkServer and pyocd to select one probe out of several attached to
+            the exporter
+    """
+    usb_serial = attr.ib(
+        default=None,
+        validator=attr.validators.optional(attr.validators.instance_of(str))
+    )
+
     def __attrs_post_init__(self):
         self.timeout = 10.0
         super().__attrs_post_init__()

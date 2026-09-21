@@ -11,6 +11,35 @@ import attr
 from .exceptions import NoConfigFoundError, InvalidConfigError
 from .util.yaml import load, resolve_templates
 
+
+def board_config_candidates(place_name):
+    """Return the paths to look for the board config of a place.
+
+    This follows the ``labgrid-config/boards/<place>_remote.yaml`` convention,
+    searching the current directory, the user's home and the layout created by
+    the fc environment. ``LG_CONFIG_DIR`` can point at a checkout explicitly.
+    """
+
+    filename = f"{place_name}_remote.yaml"
+    home = os.path.expanduser("~")
+    roots = [
+        # relative to the current directory, the original convention
+        os.path.join("labgrid-config", "boards"),
+        os.path.join(home, "labgrid-config", "boards"),
+        # the layout created by the fc environment
+        os.path.join(home, ".fc_env", "labgrid-tests", "labgrid-config", "boards"),
+    ]
+
+    # LG_CONFIG_DIR allows pointing at a checkout explicitly
+    config_dir = os.environ.get("LG_CONFIG_DIR")
+    if config_dir:
+        config_dir = os.path.expanduser(config_dir)
+        roots.insert(0, os.path.join(config_dir, "boards"))
+        roots.insert(1, config_dir)
+
+    return [os.path.join(root, filename) for root in roots]
+
+
 @attr.s(eq=False)
 class Config:
     filename = attr.ib(validator=attr.validators.instance_of(str))

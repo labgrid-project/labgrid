@@ -943,6 +943,39 @@ class ClientSession:
         env = {"targets": {place.name: self.get_target_config(place)}}
         print(dump(env))
 
+    def _load_board_config(self, place_name, required=False):
+        """Load the board config for a place if no environment is set yet.
+
+        Returns True if an environment is available afterwards.
+        """
+
+        if self.env:
+            return True
+
+        from ..config import board_config_candidates
+
+        tried = board_config_candidates(place_name)
+
+        for path in tried:
+            if not os.path.isfile(path):
+                continue
+            try:
+                self.env = Environment(config_file=path)
+                logging.info("using board config %s", path)
+                return True
+            except Exception as e:  # pylint: disable=broad-except
+                logging.warning("failed to load board config %s: %s", path, e)
+
+        if required:
+            raise UserError(
+                f"no board config found for place {place_name}. Looked for:\n  "
+                + "\n  ".join(tried)
+                + "\nPass one with -c <env.yaml>, set LG_ENV, or set LG_CONFIG_DIR "
+                "to your labgrid-config checkout."
+            )
+
+        return False
+
     def _prepare_manager(self):
         manager = RemotePlaceManager.get()
         manager.session = self
@@ -1049,6 +1082,44 @@ class ClientSession:
         res = getattr(drv, action)()
         if action == "get":
             print(f"power{' ' + name if name else ''} for place {place.name} is {'on' if res else 'off'}")
+
+    def boot_sw(self):
+        mode = self.args.mode
+        self.args.state = mode
+        place = self.get_acquired_place()
+        self._load_board_config(place.name, required=True)
+        target = self._get_target(place)
+        print("Board changed to state {}".format(self.args.state))
+
+    def hid_sw(self):
+        from ..resource.remote import NetworkAcronameSwitch
+        from ..driver.usbhidrelay import AcronameDriver
+
+        channel = self.args.channel
+        place = self.get_acquired_place()
+        self._load_board_config(place.name, required=True)
+
+        target = self._get_target(place)
+        drv = None
+        for resource in target.resources:
+            if isinstance(resource, NetworkAcronameSwitch):
+                try:
+                    drv = target.get_driver(AcronameDriver)
+                except NoDriverFoundError:
+                    drv = AcronameDriver(target, name=None)
+        if not drv:
+            raise UserError("target has no acroname resource available")
+        target.activate(drv)
+        if drv.get(channel):
+            print("Acroname is already on the requested channel")
+        else:
+            try:
+                drv.set(channel)
+                if not drv.get(channel):
+                    raise
+            except:
+                raise
+        print("Acroname changed to channel: {}".format(channel))
 
     def digital_io(self):
         place = self.get_acquired_place()
@@ -1253,6 +1324,121 @@ class ClientSession:
         drv = self._get_driver_or_new(target, "FlashScriptDriver", name=name)
         drv.flash(script=self.args.script, args=self.args.script_args)
 
+    def mcu_flash(self):
+        """Flash, erase or reset an MCU target over its debug probe.
+
+        Uses a LinkServerDriver (NXP MCU-Link) or a PyOCDFlashDriver, whichever
+        the place provides. Note that LinkServer has no remote mode, so the
+        command runs on the exporter which is wired to the board.
+        """
+
+        place = self.get_acquired_place()
+        target = self._get_target(place)
+        name = self.args.name
+
+        # Check the probe resource first, so an unavailable probe is not
+        # reported as a missing driver.
+        probes = [r for r in target.resources
+                  if type(r).__name__ in ("USBDebugger", "NetworkUSBDebugger")]
+        if not probes:
+            raise UserError(
+                "place has no USBDebugger resource, so there is no debug probe to "
+                "flash through; see the MCU examples in examples/mcu/"
+            )
+        if not any(r.avail for r in probes):
+            raise UserError(
+                "the USBDebugger resource is not available on the exporter, so the "
+                "debug probe was not found.\n"
+                "The exporter's udev match does not match any connected probe. Note "
+                "that ID_SERIAL_SHORT is the probe's serial number (as shown by "
+                "'pyocd list' or 'labgrid-suggest'), not a device path."
+            )
+
+        drv = None
+        errors = []
+        for cls in ("LinkServerDriver", "PyOCDFlashDriver"):
+            try:
+                drv = self._get_driver_or_new(target, cls, name=name)
+                if not drv.device:
+                    continue
+                break
+            except (KeyError, NoDriverFoundError, NoResourceFoundError) as e:
+                errors.append(f"{cls}: {e}")
+                continue
+
+        if drv is None:
+            raise UserError(
+                "target has no usable LinkServerDriver or PyOCDFlashDriver "
+                f"({'; '.join(errors)}), see the MCU examples in examples/mcu/"
+            )
+
+        # Allow overriding driver settings from the command line. Without an
+        # environment config the driver is created with defaults, so these make
+        # the command usable on its own.
+        if self.args.device:
+            drv.device = self.args.device
+        if self.args.probe_serial:
+            drv.probe_serial = self.args.probe_serial
+        if self.args.tool:
+            drv.tool = self.args.tool
+
+        # Images may be given on the command line as alternating ADDR FILE
+        # values. Accept them quoted as one argument too, since that is easy to
+        # get wrong when passing through fc-client.
+        words = []
+        for arg in self.args.images:
+            words.extend(arg.split())
+
+        if len(words) % 2 != 0:
+            raise UserError(
+                f"images must be given as ADDR FILE pairs, got {len(words)} value(s): "
+                f"{' '.join(words)}"
+            )
+
+        def image_path(path):
+            # Only make a local file absolute. A path that does not exist here
+            # may still exist on the exporter, and rewriting it against this
+            # host's working directory would stop the driver from finding it
+            # there.
+            return os.path.abspath(path) if os.path.exists(path) else path
+
+        images = [
+            {"addr": words[i], "image": image_path(words[i + 1])}
+            for i in range(0, len(words), 2)
+        ]
+
+        for entry in images:
+            if not entry["addr"].startswith("0x"):
+                raise UserError(
+                    f"'{entry['addr']}' does not look like a flash address; "
+                    "images are given as ADDR FILE pairs, e.g. 0x10014000 zephyr.signed.bin"
+                )
+
+        try:
+            if self.args.action == "flash":
+                if images:
+                    drv.flash(images)
+                elif drv.images:
+                    drv.flash()
+                else:
+                    raise UserError(
+                        "no images to flash. Either pass them on the command line as "
+                        "ADDR FILE pairs, e.g.\n"
+                        "  mcu-flash flash 0x10000000 mcuboot.bin 0x10014000 zephyr.signed.bin\n"
+                        "or provide an environment config with an 'images' section and a "
+                        "driver referencing it (-c <env.yaml> or LG_ENV), see examples/mcu/"
+                    )
+            elif self.args.action == "load":
+                if len(images) != 1:
+                    raise UserError("mcu-flash load requires exactly one ADDR FILE pair")
+                drv.load(images[0]["image"], images[0]["addr"])
+            elif self.args.action == "erase":
+                drv.erase()
+            elif self.args.action == "reset":
+                drv.reset()
+        except subprocess.CalledProcessError as e:
+            raise UserError(str(e))
+
     def bootstrap(self):
         place = self.get_acquired_place()
         target = self._get_target(place)
@@ -1299,6 +1485,44 @@ class ClientSession:
             raise UserError("target has no compatible resource available")
         target.activate(drv)
         drv.load(self.args.filename)
+
+    def cleanup(self):
+        def run_local_cmd(cmd):
+            return subprocess.run(cmd, shell=True)
+
+        place = self.get_acquired_place()
+        target = self._get_target(place)
+
+        self._load_board_config(place.name, required=True)
+
+        from ..config import Config
+        target_config = Config(self.env.config_file)
+        tftp_dir = target_config.get_option("tftp_dir")
+        nfs_dir = target_config.get_option("nfs_dir")
+
+        if not tftp_dir:
+            print("Must provide tftp_dir option in board YAML!")
+            sys.exit(1)
+
+        if not nfs_dir:
+            print("Must provide nfs_dir option in board YAML!")
+            sys.exit(1)
+
+        from ..resource import NetworkService
+        net_service = target.get_resource(NetworkService)
+
+        exporter_host = net_service.extra['proxy']
+
+        # if client does not run on exporter, use SSH
+        if exporter_host != getfqdn():
+            from ..util.ssh import sshmanager
+            exporter_run = sshmanager.get(exporter_host).run
+        else:
+            exporter_run = run_local_cmd
+
+        exporter_run("rm -f {}/{}_*".format(tftp_dir, place.name))
+        exporter_run("rm -f {}/{}/{}_*".format(tftp_dir, "work", place.name))
+        exporter_run("rm -f {}/uuu-{}".format(tftp_dir, place.name))
 
     def sd_mux(self):
         place = self.get_acquired_place()
@@ -2311,6 +2535,49 @@ def get_parser(auto_doc_mode=False) -> "argparse.ArgumentParser | AutoProgramArg
     subparser.add_argument("--name", "-n", help="optional resource name")
     subparser.set_defaults(func=ClientSession.flashscript)
 
+    subparser = subparsers.add_parser(
+        "mcu-flash",
+        help="flash, erase or reset an MCU over its debug probe",
+        epilog="Images can be given on the command line as ADDR FILE pairs, or taken "
+        "from the 'images' section of an environment config (-c/LG_ENV). "
+        "Examples: 'mcu-flash flash 0x10000000 mcuboot.bin 0x10014000 zephyr.signed.bin', "
+        "'mcu-flash load 0x10014000 zephyr.signed.bin', 'mcu-flash flash' (uses the config). "
+        "Uses a LinkServerDriver (NXP MCU-Link) or a PyOCDFlashDriver. "
+        "Note that LinkServer has no remote mode, so the command runs on the "
+        "exporter wired to the board.",
+    )
+    subparser.add_argument(
+        "action",
+        choices=["flash", "load", "erase", "reset"],
+        help="flash writes one or more images, load writes a single image",
+    )
+    subparser.add_argument(
+        "images",
+        metavar="ADDR FILE",
+        nargs="*",
+        help="alternating absolute flash address and file, e.g. 0x10014000 zephyr.signed.bin; "
+        "if omitted, the images from the environment config are used",
+    )
+    subparser.add_argument(
+        "--device",
+        help="device name for the flash tool, e.g. MCXN947, "
+        "MIMXRT1064xxxxA:EVK-MIMXRT1064 or mimx95_cm7_mx25um "
+        "(default: value from the environment config)",
+    )
+    subparser.add_argument(
+        "--probe-serial",
+        help="serial number of the debug probe to use "
+        "(default: serial of the bound USBDebugger resource)",
+    )
+    subparser.add_argument(
+        "--tool",
+        help="path to the flash tool on the exporter, e.g. "
+        "/usr/local/LinkServer_24.9.75/LinkServer (default: value from the "
+        "environment config, otherwise looked up in PATH)",
+    )
+    subparser.add_argument("--name", "-n", help="optional resource name")
+    subparser.set_defaults(func=ClientSession.mcu_flash)
+
     subparser = subparsers.add_parser("bootstrap", help="start a bootloader")
     subparser.add_argument("-w", "--wait", type=float, default=10.0)
     subparser.add_argument("filename", help="filename to boot on the target")
@@ -2576,10 +2843,15 @@ def main():
 
     # make any leftover arguments available for some commands
     args, leftover = parser.parse_known_args()
-    if args.command not in ["ssh", "rsync", "forward", "adb", "scrcpy"]:
-        args = parser.parse_args()
-    else:
+    if args.command in ["ssh", "rsync", "forward", "adb", "scrcpy"]:
         args.leftover = leftover
+    elif args.command == "mcu-flash":
+        unknown = [a for a in leftover if a.startswith("-")]
+        if unknown:
+            parser.error(f"unrecognized arguments: {' '.join(unknown)}")
+        args.images = list(args.images) + leftover
+    else:
+        args = parser.parse_args()
 
     # handle dynamic defaults
     if args.config is None:

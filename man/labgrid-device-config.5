@@ -95,7 +95,12 @@ images:
 .UNINDENT
 .SS TOOLS
 .sp
-The \fBtools:\fP top key provides paths to binaries such as fastboot.
+The \fBtools:\fP top key provides paths to binaries such as fastboot, or commands
+with arguments. For example, \fBdfu\-util: \(aqpodman exec tools dfu\-util\(aq\fP runs
+dfu\-util inside a container. Quote a path containing spaces within the command,
+for example \fBdfu\-util: \(aq\(dq/opt/my tools/dfu\-util\(dq \-\-verbose\(aq\fP\&. Commands for
+\fBssh\fP, \fBscp\fP, \fBsshfs\fP and \fBrsync\fP must be single binary paths; SSHDriver
+passes the SSH path to \fBscp \-S\fP\&.
 .SS TOOLS KEYS
 .INDENT 0.0
 .TP

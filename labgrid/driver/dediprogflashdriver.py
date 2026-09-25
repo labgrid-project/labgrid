@@ -24,9 +24,9 @@ class DediprogFlashDriver(Driver):
     def __attrs_post_init__(self):
         super().__attrs_post_init__()
         if self.target.env:
-            self.tool = self.target.env.config.get_tool("dpcmd")
+            self.tool = self.target.env.config.get_tool_command("dpcmd")
         else:
-            self.tool = "dpcmd"
+            self.tool = ["dpcmd"]
 
     def on_activate(self):
         pass
@@ -46,7 +46,7 @@ class DediprogFlashDriver(Driver):
         arg_list.append("--vcc")
         arg_list.append(vcc)
         arg_list.append("--silent")
-        arg_list = [self.tool] + arg_list
+        arg_list = self.tool + arg_list
         processwrapper.check_wrapped_output(self.flasher, arg_list)
 
     @Driver.check_active

@@ -13,7 +13,7 @@ SSH_PREFIX = ["ssh", "example.org", "--"]
 
 def make_driver(driver_cls, resource_cls, *, remote, **fields):
     driver = driver_cls.__new__(driver_cls)
-    driver.tool = "sigrok-cli"
+    driver.tool = ["sigrok-cli"]
     driver.logger = logging.getLogger("test")
     resource = Mock(spec=resource_cls, **fields)
     if remote:

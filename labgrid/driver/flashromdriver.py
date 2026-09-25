@@ -25,9 +25,9 @@ class FlashromDriver(Driver, BootstrapProtocol):
     def __attrs_post_init__(self):
         super().__attrs_post_init__()
         if self.target.env:
-            self.tool = self.target.env.config.get_tool("flashrom")
+            self.tool = self.target.env.config.get_tool_command("flashrom")
         else:
-            self.tool = "flashrom"
+            self.tool = ["flashrom"]
         self.logger.debug("Tool %s", self.tool)
 
     def on_activate(self):
@@ -42,7 +42,7 @@ class FlashromDriver(Driver, BootstrapProtocol):
         arg_list = list(args)
         arg_list.append("-p")
         arg_list.append(f"{self.flashrom_resource.programmer}")
-        arg_list = [self.tool] + arg_list
+        arg_list = self.tool + arg_list
         processwrapper.check_wrapped_output(self.flashrom_resource, arg_list)
 
     @Driver.check_active

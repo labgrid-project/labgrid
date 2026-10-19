@@ -16,6 +16,8 @@ Bug fixes in 26.0.2
   bind both to the class of a resource and its parent class. An example
   for this was the ``NetworkInterfaceDriver`` together with the
   ``USBNetworkInterface`` which is inherited from ``NetworkInterface``.
+- The exporter now exits with status code 100 instead of 0 if its connection
+  to the coordinator fails.
 
 Release 26.0.1 (Released Oct 14, 2026)
 --------------------------------------

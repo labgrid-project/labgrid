@@ -18,6 +18,8 @@ Bug fixes in 26.0.2
   ``USBNetworkInterface`` which is inherited from ``NetworkInterface``.
 - The exporter now exits with status code 100 instead of 0 if its connection
   to the coordinator fails.
+- The ``TasmotaPowerDriver`` now correctly uses the MQTT authentication
+  configured in its resource.
 
 Release 26.0.1 (Released Oct 14, 2026)
 --------------------------------------

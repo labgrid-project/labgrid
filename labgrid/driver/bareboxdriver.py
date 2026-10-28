@@ -152,7 +152,7 @@ class BareboxDriver(CommandMixin, Driver, CommandProtocol, LinuxBootProtocol):
         password_entered = False
 
         expectations = [self.prompt, self.autoboot, "Password: ", TIMEOUT]
-        while True:
+        while not timeout.expired:
             index, before, _, _ = self.console.expect(
                 expectations,
                 timeout=2
@@ -186,12 +186,11 @@ class BareboxDriver(CommandMixin, Driver, CommandProtocol, LinuxBootProtocol):
                     # newline to check the state
                     self.console.sendline("")
 
-                if timeout.expired:
-                    raise TIMEOUT(
-                        f"Timeout of {self.login_timeout} seconds exceeded during waiting for login"
-                    )
-
             last_before = before
+        else:
+            raise TIMEOUT(
+                f"Timeout of {self.login_timeout} seconds exceeded during waiting for login"
+            )
 
         self._check_prompt()
 

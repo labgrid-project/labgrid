@@ -162,7 +162,7 @@ class UBootDriver(CommandMixin, Driver, CommandProtocol, LinuxBootProtocol):
         last_before = None
 
         expectations = [self.prompt, self.autoboot, self.password_prompt, TIMEOUT]
-        while True:
+        while not timeout.expired:
             index, before, _, _ = self.console.expect(
                 expectations,
                 timeout=2
@@ -187,12 +187,11 @@ class UBootDriver(CommandMixin, Driver, CommandProtocol, LinuxBootProtocol):
                     # newline to check the state
                     self.console.sendline("")
 
-                if timeout.expired:
-                    raise TIMEOUT(
-                        f"Timeout of {self.login_timeout} seconds exceeded during waiting for login"
-                    )
-
             last_before = before
+        else:
+            raise TIMEOUT(
+                f"Timeout of {self.login_timeout} seconds exceeded during waiting for login"
+            )
 
         if self.prompt:
             self._check_prompt()

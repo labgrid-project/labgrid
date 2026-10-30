@@ -1107,3 +1107,32 @@ class MatchedSysfsGPIO(USBResource):
             self.index = int(self.read_attr('base')) + self.pin
         else:
             self.index = None
+
+@target_factory.reg_resource
+@attr.s(eq=False)
+class FTDIMPSSE(USBResource):
+    """This resource describes an FTDI interface used in MPSSE mode."""
+
+    def __attrs_post_init__(self):
+        self.match["DEVTYPE"] = "usb_device"
+        super().__attrs_post_init__()
+
+    @property
+    def serial(self):
+        device = self._get_usb_device()
+        if device:
+            return device.properties.get('ID_SERIAL_SHORT')
+
+        return None
+
+    def filter_match(self, device):
+        match = (
+            device.properties.get("ID_VENDOR_ID"),
+            device.properties.get("ID_MODEL_ID"),
+        )
+        if match not in [("0403", "6010"),  # FT2232C/D Dual UART/FIFO IC
+                         ("0403", "6011"),  # FT4232H Quad UART/MPSSE IC
+                         ]:
+            return False
+
+        return super().filter_match(device)

@@ -501,6 +501,55 @@ Forward local port LOCAL to remote port REMOTE. If LOCAL is unspecified, an arbi
 .B \-\-remote, \-R
 Forward remote port REMOTE to local port LOCAL
 .UNINDENT
+.SS labgrid\-client ftdi
+.sp
+FTDI MPSSE utilities
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+usage: labgrid\-client ftdi {dump\-eeprom,i2cdetect,i2ctransfer} ...
+.EE
+.UNINDENT
+.UNINDENT
+.SS labgrid\-client ftdi dump\-eeprom
+.sp
+Dump FTDI EEPROM layout
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+usage: labgrid\-client ftdi dump\-eeprom
+.EE
+.UNINDENT
+.UNINDENT
+.SS labgrid\-client ftdi i2cdetect
+.sp
+Scan and list devices on the FTDI I2C segment
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+usage: labgrid\-client ftdi i2cdetect
+.EE
+.UNINDENT
+.UNINDENT
+.SS labgrid\-client ftdi i2ctransfer
+.sp
+Execute raw read/write commands over I2C
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+usage: labgrid\-client ftdi i2ctransfer [i2c_args ...]
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.TP
+.B i2c_args
+Arguments passed directly to i2ctransfer
+.UNINDENT
 .SS labgrid\-client io
 .sp
 change (or get) a digital IO status

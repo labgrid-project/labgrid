@@ -564,6 +564,23 @@ class USBFTDIGPIOExport(USBGenericExport):
 
 
 @attr.s(eq=False)
+class USBFTDIMPSSEExport(USBGenericExport):
+    """ResourceExport for FTDI interfaces used in MPSSE mode"""
+
+    def _get_params(self):
+        """Helper function to return parameters"""
+        return {
+            "host": self.host,
+            "busnum": self.local.busnum,
+            "devnum": self.local.devnum,
+            "path": self.local.path,
+            "vendor_id": self.local.vendor_id,
+            "model_id": self.local.model_id,
+            "serial": self.local.serial,
+        }
+
+
+@attr.s(eq=False)
 class USBFlashableExport(USBGenericExport):
     """ResourceExport for Flashable USB devices"""
 
@@ -622,6 +639,7 @@ exports["USBPowerPort"] = USBPowerPortExport
 exports["DeditecRelais8"] = USBDeditecRelaisExport
 exports["HIDRelay"] = USBHIDRelayExport
 exports["FTDIGPIO"] = USBFTDIGPIOExport
+exports["FTDIMPSSE"] = USBFTDIMPSSEExport
 exports["USBFlashableDevice"] = USBFlashableExport
 exports["LXAUSBMux"] = USBGenericExport
 exports["SFEmulator"] = USBSFEmulatorExport

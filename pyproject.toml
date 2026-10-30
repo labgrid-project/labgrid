@@ -59,6 +59,7 @@ doc = [
     "reno>=4.1.0",
 ]
 docker = ["docker>=5.0.2"]
+ftdi = ["pyftdi>=0.57.2"]
 graph = ["graphviz>=0.17.0"]
 kasa = ["python-kasa>=0.7.0", "packaging"]
 laa = ["laam"]
@@ -76,7 +77,7 @@ vxi11 = ["python-vxi11>=0.9"]
 xena = ["xenavalkyrie>=3.0.1"]
 deb = ["labgrid[modbus,onewire,snmp]"]
 dev = [
-    "labgrid[doc,docker,graph,kasa,modbus,modbusrtu,mqtt,netgear,onewire,pyvisa,snmp,vxi11]",
+    "labgrid[doc,docker,ftdi,graph,kasa,modbus,modbusrtu,mqtt,netgear,onewire,pyvisa,snmp,vxi11]",
 
     # additional dev dependencies
     "psutil>=5.8.0",

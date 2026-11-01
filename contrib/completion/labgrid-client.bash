@@ -2,7 +2,7 @@
 
 # options top level and subcommands support
 _labgrid_shared_options="--help"
-_labgrid_main_opts_with_value="@(-x|--coordinator|-c|--config|-p|--place|-s|--state|-i|--initial-state|-P|--proxy)"
+_labgrid_main_opts_with_value="@(-x|--coordinator|--cacert|-c|--config|-p|--place|-s|--state|-i|--initial-state|-P|--proxy)"
 
 # Parses labgrid-client arguments
 # Sets arg to subcommand, excluding options and their values.
@@ -855,6 +855,8 @@ _labgrid_client()
         # complete top level option values
         if $last_arg_opt_with_value; then
             case "$prev" in
+            --cacert)
+                ;&
             -c|--config)
                 _filedir
                 ;;
@@ -869,6 +871,8 @@ _labgrid_client()
         --*)
             # top level args completion
             local options="--coordinator \
+                           --tls \
+                           --cacert \
                            --config \
                            --place \
                            --state \

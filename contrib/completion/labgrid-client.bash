@@ -219,7 +219,7 @@ _labgrid_client_add_named_match()
         # only complete second argument
         [ "$args" -ne 2 ] && return
 
-        _labgrid_complete resources
+        _labgrid_complete resources "$cur"
         return
         ;;
     esac

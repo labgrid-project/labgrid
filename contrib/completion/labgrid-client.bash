@@ -781,9 +781,8 @@ _labgrid_client_write_files()
     -p|--partition)
         ;&
     -t|--target-directory)
-        ;&
-    -T)
-        ;&
+        return
+        ;;
     -n|--name)
         _labgrid_complete match-names "$cur"
         return
@@ -792,13 +791,10 @@ _labgrid_client_write_files()
 
     case "$cur" in
     -*)
-        local options="--wait --partition --target-directory --name $_labgrid_shared_options"
+        local options="--wait --partition --target-directory -T --name $_labgrid_shared_options"
         COMPREPLY=( $(compgen -W "$options" -- "$cur") )
         ;;
     *)
-        local args
-        _labgrid_count_args "@(-w|--wait|-p|--partition|-t|--target-directory|-T|-n|--name)" || return
-
         _filedir
         ;;
     esac

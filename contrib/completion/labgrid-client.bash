@@ -887,7 +887,8 @@ _labgrid_client()
             ;;
         *)
             # top level subcommand completion
-            local subcommands="monitor \
+            local subcommands="help \
+                               monitor \
                                resources \
                                places \
                                who \

@@ -303,7 +303,7 @@ _labgrid_client_power()
         ;;
     *)
         local args
-        _labgrid_count_args "@(-t|--delay)" || return
+        _labgrid_count_args "@(-t|--delay|-n|--name)" || return
         # only complete second argument
         [ "$args" -ne 2 ] && return
 

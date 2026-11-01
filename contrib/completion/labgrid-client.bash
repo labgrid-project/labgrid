@@ -804,6 +804,35 @@ _labgrid_client_write_files()
     esac
 }
 
+_labgrid_client_netns()
+{
+    local cur prev words cword
+    _init_completion || return
+
+    case "$prev" in
+    -a|--address)
+        ;&
+    --mac-address)
+        return
+        ;;
+    -e|--nsenter)
+        _filedir
+        return
+        ;;
+    -n|--name)
+        _labgrid_complete match-names "$cur"
+        return
+        ;;
+    esac
+
+    case "$cur" in
+    -*)
+        local options="--name --address --mac-address --nsenter $_labgrid_shared_options"
+        COMPREPLY=( $(compgen -W "$options" -- "$cur") )
+        ;;
+    esac
+}
+
 _labgrid_client_reserve()
 {
     _labgrid_client_generic_subcommand "--wait --shell --prio"
@@ -926,6 +955,7 @@ _labgrid_client()
                                telnet \
                                video \
                                audio \
+                               netns \
                                tmc \
                                write-image \
                                write-files \

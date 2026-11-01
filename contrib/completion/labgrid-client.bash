@@ -543,7 +543,7 @@ _labgrid_client_usb_mux()
                  host-dut \
                  host-device \
                  host-dut+host-device"
-        COMPREPLY=( $(compgen -W "$actions") )
+        COMPREPLY=( $(compgen -W "$actions" -- "$cur") )
         ;;
     esac
 }

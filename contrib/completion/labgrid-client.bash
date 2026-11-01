@@ -360,7 +360,7 @@ _labgrid_client_console()
         ;;
     *)
         local args
-        _labgrid_count_args || return
+        _labgrid_count_args "@(--logfile)" || return
         # only complete second argument
         [ "$args" -ne 2 ] && return
 

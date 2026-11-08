@@ -1,0 +1,6 @@
+---
+features:
+  - |
+    Added the ``wti`` backend for ``NetworkPowerPort`` to control WTI NPS, IPS,
+    and NBB power switches over Telnet. The backend verifies outlet state after
+    switching power on or off. Install the ``telnet`` extra to use it.

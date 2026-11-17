@@ -81,9 +81,9 @@ class SSHDriver(CommandMixin, Driver, CommandProtocol, FileTransferProtocol):
 
     def on_deactivate(self):
         try:
-            self._stop_keepalive()
-        finally:
             self._cleanup_own_master()
+        finally:
+            self._stop_keepalive()
 
     @property
     def skip_deactivate_on_export(self):

@@ -43,6 +43,8 @@ Bug fixes in 26.0.2
   ``NetworkInterface`` and ``USBNetworkInterface`` resources.
 - ``BareboxDriver`` and ``UBootDriver`` now detect an idle console after the
   first 2 s timeout instead of the second.
+- Deactivating the ``SSHDriver`` no longer blocks for up to 60 s if the target
+  stopped responding in the meantime.
 
 Release 26.0.1 (Released Oct 14, 2026)
 --------------------------------------

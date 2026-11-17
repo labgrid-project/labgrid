@@ -148,7 +148,7 @@ class BareboxDriver(CommandMixin, Driver, CommandProtocol, LinuxBootProtocol):
         # to the before property. So we store the last before value we've seen.
         # Because pexpect keeps any read data in it's buffer when a timeout
         # occours, we can't lose any data this way.
-        last_before = None
+        last_before = b''
         password_entered = False
 
         expectations = [self.prompt, self.autoboot, "Password: ", TIMEOUT]

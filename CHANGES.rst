@@ -41,6 +41,8 @@ Bug fixes in 26.0.2
 - The ``RawNetworkInterfaceDriver`` state retrieval (used by default on
   activation with ``manage_interface=True``) was fixed for local
   ``NetworkInterface`` and ``USBNetworkInterface`` resources.
+- ``BareboxDriver`` and ``UBootDriver`` now detect an idle console after the
+  first 2 s timeout instead of the second.
 
 Release 26.0.1 (Released Oct 14, 2026)
 --------------------------------------

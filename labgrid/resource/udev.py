@@ -292,6 +292,11 @@ class IMXUSBLoader(USBResource):
                          ("1fc9", "0153"), ("1fc9", "0159"),
                          ("1fc9", "015c"), ("1fc9", "015d"),
                          ("3016", "0001"), ("3016", "1001"),
+                         ("066f", "3780"),  # MX23
+                         ("15a2", "0030"),  # MX35
+                         ("15a2", "0041"),  # MX51
+                         ("15a2", "004e"),  # MX53
+                         ("15a2", "0052"),  # MX50
 
                          # Existing in previous code and not found above
                          ("15a2", "004f"), ("1b67", "4fff"), # SPL
@@ -551,7 +556,7 @@ class USBSDWire3Device(USBResource):
         self.match['ID_VENDOR_ID'] = '0bda'
         self.match['ID_MODEL_ID'] = '0316'
         self.match['@ID_VENDOR_ID'] = '1d6b'
-        self.match['@ID_MODEL_ID'] = '0002'        
+        self.match['@ID_MODEL_ID'] = '0002'
         super().__attrs_post_init__()
 
     # Overwrite the avail attribute with our internal property

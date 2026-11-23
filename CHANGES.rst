@@ -20,6 +20,7 @@ Bug fixes in 26.0.2
   to the coordinator fails.
 - The ``TasmotaPowerDriver`` now correctly uses the MQTT authentication
   configured in its resource.
+- IMXUSBLoader now recognizes i.MX23, i.MX35, i.MX50, i.MX51 and i.MX53.
 
 Release 26.0.1 (Released Oct 14, 2026)
 --------------------------------------

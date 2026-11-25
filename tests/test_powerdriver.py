@@ -4,6 +4,7 @@ from urllib.parse import urlparse
 import pytest
 
 from labgrid.driver import ExecutionError
+from labgrid.driver.power import secomp
 from labgrid.driver.power.poe_netgear_plus import _get_hostname_and_password
 from labgrid.resource import NetworkPowerPort, PDUDaemonPort, YKUSHPowerPort
 from labgrid.driver.powerdriver import (
@@ -280,6 +281,127 @@ class TestNetworkPowerDriver:
         d.cycle()
         assert d.get() is True
 
+    def test_create_secomp_backend(self, target, mocker):
+        get = mocker.patch("requests.get")
+
+        def fake_get(url, params=None, timeout=None):
+            resp = mocker.MagicMock()
+            if url.endswith("/control_outlet.htm"):
+                self._secomp_state = "on" if params["op"] == 0 else "off"
+                resp.content = b""
+            elif url.endswith("/status.xml"):
+                resp.content = f"<root><outletStat0>{self._secomp_state}</outletStat0></root>".encode()
+            return resp
+
+        self._secomp_state = "on"
+        get.side_effect = fake_get
+
+        NetworkPowerPort(
+            target,
+            "power",
+            model="secomp",
+            host="http://example.com",
+            index="1",
+        )
+        d = NetworkPowerDriver(target, "power")
+        target.activate(d)
+
+        d.cycle()
+        assert d.get() is True
+
+    def test_secomp_get(self, mocker):
+        get = mocker.patch("requests.get")
+        resp = mocker.MagicMock()
+        resp.content = b"<root><outletStat2>on</outletStat2></root>"
+        get.return_value = resp
+
+        assert secomp.power_get("http://example.com", None, 3) is True
+        assert get.call_args[0][0] == "http://example.com/status.xml"
+
+        resp.content = b"<root><outletStat2>off</outletStat2></root>"
+        assert secomp.power_get("http://example.com", None, 3) is False
+
+    def test_secomp_get_parse_error(self, mocker):
+        get = mocker.patch("requests.get")
+        resp = mocker.MagicMock()
+        resp.content = b"<not valid xml"
+        get.return_value = resp
+
+        with pytest.raises(ExecutionError, match="failed to parse status.xml"):
+            secomp.power_get("http://example.com", None, 1)
+
+    def test_secomp_get_missing_outlet(self, mocker):
+        get = mocker.patch("requests.get")
+        resp = mocker.MagicMock()
+        get.return_value = resp
+
+        resp.content = b"<root><outletStat1>on</outletStat1></root>"
+        with pytest.raises(ExecutionError, match="could not find status for outlet 1"):
+            secomp.power_get("http://example.com", None, 1)
+
+        resp.content = b"<root><outletStat0></outletStat0></root>"
+        with pytest.raises(ExecutionError, match="could not find status for outlet 1"):
+            secomp.power_get("http://example.com", None, 1)
+
+    def test_secomp_invalid_index(self, mocker):
+        get = mocker.patch("requests.get")
+        resp = mocker.MagicMock()
+        resp.content = b"<root><outletStat0>on</outletStat0></root>"
+        get.return_value = resp
+
+        with pytest.raises(AssertionError):
+            secomp.power_get("http://example.com", None, 9)
+        with pytest.raises(AssertionError):
+            secomp.power_get("http://example.com", 1234, 1)
+        with pytest.raises(AssertionError):
+            secomp.power_set("http://example.com", None, 0, True)
+
+    def test_secomp_set_timeout(self, mocker):
+        get = mocker.patch("requests.get")
+        resp = mocker.MagicMock()
+        resp.content = b"<root><outletStat0>off</outletStat0></root>"
+        get.return_value = resp
+
+        with pytest.raises(ExecutionError, match="Timeout waiting for port 1 to become True"):
+            secomp.power_set("http://example.com", None, 1, True, timeout=0)
+
+    def test_secomp_set_waits_for_delayed_switch(self, mocker):
+        sleep = mocker.patch("labgrid.driver.power.secomp.time.sleep")
+        get = mocker.patch("requests.get")
+        states = iter(["off", "on"])
+
+        def fake_get(url, params=None, timeout=None):
+            resp = mocker.MagicMock()
+            if url.endswith("/control_outlet.htm"):
+                resp.content = b""
+            else:
+                resp.content = f"<root><outletStat0>{next(states)}</outletStat0></root>".encode()
+            return resp
+
+        get.side_effect = fake_get
+
+        secomp.power_set("http://example.com", None, 1, True, timeout=10)
+        assert sleep.call_count == 1
+
+    def test_secomp_set_request_params(self, mocker):
+        get = mocker.patch("requests.get")
+        resp = mocker.MagicMock()
+        resp.content = b"<root><outletStat2>on</outletStat2></root>"
+        get.return_value = resp
+
+        secomp.power_set("http://admin:admin@example.com", None, 3, True)
+        url = get.call_args_list[0].args[0]
+        params = get.call_args_list[0].kwargs["params"]
+        assert url == "http://admin:admin@example.com/control_outlet.htm"
+        assert params == {"outlet2": 1, "op": 0, "submit": "Apply"}
+
+        resp.content = b"<root><outletStat2>off</outletStat2></root>"
+        secomp.power_set("http://admin:admin@example.com", None, 3, False)
+        url = get.call_args_list[2].args[0]
+        params = get.call_args_list[2].kwargs["params"]
+        assert url == "http://admin:admin@example.com/control_outlet.htm"
+        assert params == {"outlet2": 1, "op": 1, "submit": "Apply"}
+
     def test_import_backends(self):
         import labgrid.driver.power
         import labgrid.driver.power.apc
@@ -296,6 +418,7 @@ class TestNetworkPowerDriver:
         import labgrid.driver.power.poe_netgear_plus
         import labgrid.driver.power.rest
         import labgrid.driver.power.rpm1521
+        import labgrid.driver.power.secomp
         import labgrid.driver.power.sentry
         import labgrid.driver.power.eg_pms2_network
         import labgrid.driver.power.shelly_gen1

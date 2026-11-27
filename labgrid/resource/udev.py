@@ -1088,6 +1088,9 @@ class USBDebugger(USBResource):
                          ("1fc9", "0143"),  # NXP MCU-Link (CMSIS-DAP)
                          ("1fc9", "0090"),  # NXP LPC-Link2 / MCU-Link
                          ("1fc9", "0132"),  # NXP MCU-Link Pro
+                         ("1fc9", "0080"),  # NXP LPC-Link2 bootloader (DFU)
+                         ("1fc9", "0021"),  # NXP MCU-Link bootloader (DFU)
+                         ("0d28", "0204"),  # NXP LPC-Link2 / MCU-Link (DAPLink/mbed CMSIS-DAP)
                          ]:
             return False
 

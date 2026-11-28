@@ -35,15 +35,38 @@ If you're happy with it, push it:
 The CI should take care of the rest.
 Make sure it succeeds and the new release is available on PyPi.
 
-3. Draft a release
+3. Create new stable branch
+===========================
+
+If this is not a ``MICRO`` release, push a new stable branch
+``stable-YY.MINOR`` based on the release tag, e.g. for ``v26.1``:
+
+.. code-block:: bash
+
+    git checkout -b stable-26.1 v26.1
+    git push upstream stable-26.1
+
+Then add the release notes of the new stable branch to ``doc/changes.rst`` on
+master, directly below the first ``.. release-notes::`` directive:
+
+.. code-block:: rst
+
+    .. release-notes::
+       :branch: stable-26.1
+
+Keep the blocks of older stable branches, otherwise their release notes vanish
+from the documentation.
+
+4. Draft a release
 ==================
 
 On GitHub, draft a new release, add the changes in Markdown format and create a
 discussion for the release:
 https://github.com/labgrid-project/labgrid/releases/new
 
-4. Create new stable branch
-===========================
+The release notes of the release can be generated with reno and pandoc for
+Markdown conversion, e.g. for ``v26.1.1``:
 
-If you are bumping the ``MINOR`` number, push a new stable branch
-``stable-YY.MINOR`` based on the release tag.
+.. code-block:: bash
+
+    reno -q report --branch stable-26.1 --version v26.1.1 --no-show-source | pandoc -f rst -t gfm

@@ -1,2 +1,3 @@
 ---
 add_release_date: true
+branch_name_re: 'stable-.+'

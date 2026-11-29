@@ -1,0 +1,7 @@
+---
+fixes:
+  - |
+    The tap interface created by the network namespace agent now gets its MAC
+    address before it is brought up. Previously, the kernel derived the IPv6
+    link-local address from a random MAC address, so the link-local address
+    did not match the configured MAC address.

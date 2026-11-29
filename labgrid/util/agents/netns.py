@@ -95,9 +95,9 @@ def handle_create_tun(*, address=None):
         ifr = struct.pack("16sH22s", b"tap0", IFF_TAP | IFF_NO_PI, b"\x00" * 22)
         fcntl.ioctl(dev_tun, TUNSETIFF, ifr)
 
-        subprocess.run(["ip", "link", "set", "up", "tap0"], check=True)
         if address:
             subprocess.run(["ip", "link", "set", "address", address, "dev", "tap0"], check=True)
+        subprocess.run(["ip", "link", "set", "up", "tap0"], check=True)
 
         return ("", os.fdopen(os.dup(dev_tun.fileno())))
 

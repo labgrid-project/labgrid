@@ -23,6 +23,11 @@ Bug fixes in 26.0.2
 - IMXUSBLoader now recognizes i.MX23, i.MX35, i.MX50, i.MX51 and i.MX53.
 - The netns socks proxy no longer writes stray characters to stdout causing
   OSErrors.
+- ``labgrid-raw-interface`` no longer races when multiple macvtap interfaces
+  are created at the same time (e.g. by test suites running in parallel),
+  which could fail with ``RTNETLINK answers: File exists``. The temporary
+  interface in the root namespace is now named ``lgmvtap<pid>`` instead of
+  the first free ``macvtap<N>``.
 
 Release 26.0.1 (Released Oct 14, 2026)
 --------------------------------------

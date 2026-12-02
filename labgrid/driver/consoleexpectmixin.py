@@ -23,19 +23,19 @@ class ConsoleExpectMixin:
     def read(self, size=1, timeout=0.0, max_size=None):
         res = self._read(size=size, timeout=timeout, max_size=max_size)
         if max_size:
-            self.logger.debug("Read %i bytes: %s, timeout %.2f, requested size %i, max size %i",
-                              len(res), res, timeout, size, max_size)
+            self.logger.debug("Read %i bytes, timeout %.2f, requested size %i, max size %i",
+                              len(res), timeout, size, max_size)
         else:
-            self.logger.debug("Read %i bytes: %s, timeout %.2f, requested size %i",
-                              len(res), res, timeout, size)
+            self.logger.debug("Read %i bytes, timeout %.2f, requested size %i",
+                              len(res), timeout, size)
         return res
 
     @Driver.check_active
     @step(args=['data'], tag='console')
     def write(self, data):
         if self.txdelay:
-            self.logger.debug("Write %i bytes: %s (with %fs txdelay per %i bytes)",
-                              len(data), data, self.txdelay, self.txchunk)
+            self.logger.debug("Write %i bytes (with %fs txdelay per %i bytes)",
+                              len(data), self.txdelay, self.txchunk)
 
             count = 0
             for i in range(0, len(data), self.txchunk):
@@ -44,7 +44,7 @@ class ConsoleExpectMixin:
 
             return count
 
-        self.logger.debug("Write %i bytes: %s", len(data), data)
+        self.logger.debug("Write %i bytes", len(data))
         return self._write(data)
 
     @Driver.check_active

@@ -1,0 +1,8 @@
+---
+features:
+  - |
+    The new AlifSEToolsDriver writes images to the MRAM of Alif SoCs over the
+    Secure Enclave UART, using the Alif Security Toolkit SETOOLS installed on
+    the exporter. It implements the BootstrapProtocol, so
+    ``labgrid-client bootstrap`` takes an image directory with an atoc.json,
+    or the ATOC config itself.

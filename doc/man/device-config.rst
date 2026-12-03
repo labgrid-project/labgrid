@@ -87,6 +87,10 @@ TOOLS KEYS
     Path to the adb binary, used by the ADBDriver.
     See: https://developer.android.com/studio/releases/platform-tools
 
+``alif-setools``
+    Path to the Alif Security Toolkit (SETOOLS), used by the AlifSEToolsDriver.
+    See: https://alifsemi.com/support/software-tools/ensemble/
+
 ``dfu-util``
     Path to the dfu-util binary, used by the DFUDriver.
     See: https://dfu-util.sourceforge.net/

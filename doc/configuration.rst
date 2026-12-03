@@ -1470,6 +1470,7 @@ Arguments:
   - match (dict): key and value pairs for a udev match, see `udev Matching`_
 
 Used by:
+  - `AlifSEToolsDriver`_
   - `FlashScriptDriver`_
 
 NetworkUSBFlashableDevice
@@ -2610,6 +2611,77 @@ Arguments:
     of the bitstream, if not specified when calling ``load()``
   - board (str): optional, the FPGA board identifier
   - frequency (int): optional, force a non-default programmer frequency in Hz
+
+AlifSEToolsDriver
+~~~~~~~~~~~~~~~~~
+The :any:`AlifSEToolsDriver` writes images to the MRAM of an Alif Ensemble or
+Balletto SoC over its Secure Enclave UART, using the Alif Security Toolkit
+(SETOOLS).
+On these SoCs, the Secure Enclave only boots what an ATOC (application table of
+contents) in the MRAM describes, and SETOOLS over the Secure Enclave UART is the
+only way to write it.
+
+SETOOLS has to be installed on the host providing the UART.
+The driver was tested with SETOOLS 1.112.00, it parses the output of
+``tools-config`` and drives its menu, which other versions may change.
+SETOOLS writes its configuration and build output into its own directory, so
+the driver prepares a temporary directory for every write: it copies the
+subdirectories of SETOOLS except ``alif/``, about 5 MB for SETOOLS 1.112, and
+links the tools and the firmware in ``alif/``.
+This way, several boards can be written at the same time, and the SETOOLS
+installation is left untouched.
+
+.. code-block:: yaml
+
+   AlifSEToolsDriver:
+     setools: '/opt/alif-setools'
+
+The UART is a `USBFlashableDevice`_ that matches the ``tty`` device, since its
+device node is passed to SETOOLS:
+
+.. code-block:: yaml
+
+   USBFlashableDevice:
+     match:
+       SUBSYSTEM: 'tty'
+       ID_SERIAL_SHORT: '001219303655'
+       ID_USB_INTERFACE_NUM: '00'
+
+Binds to:
+  port:
+    - `USBFlashableDevice`_
+    - `NetworkUSBFlashableDevice`_
+
+Implements:
+  - :any:`BootstrapProtocol`
+
+Arguments:
+  - image (str): optional, key in :ref:`images <labgrid-device-config-images>`
+    containing the image directory or the ATOC config
+  - setools (str): optional, path to SETOOLS on the host providing the UART,
+    defaults to the ``alif-setools`` key in the ``tools`` section of the
+    environment config, or to ``alif-setools`` in the working directory if
+    that key is not set either
+  - timeout (float, default=1200): timeout in seconds for each SETOOLS step
+  - wait (float, default=10.0): seconds to wait for the UART to appear, e.g.
+    after the board was powered on
+  - gen_toc_args (list of str): optional, extra arguments for ``app-gen-toc``,
+    e.g. ``["-v"]`` for verbose output
+  - write_args (list of str): optional, extra arguments for ``app-write-mram``,
+    e.g. ``["-s"]`` to keep the baud rate fixed
+
+``load()`` takes an image directory with an ``atoc.json``, or the ATOC config
+itself.
+All files of its directory are transferred, under their own names.
+Before writing, the driver probes the part from the board and refuses images
+whose ``se-device-config.json`` is for another part.
+Files the ATOC config references but the directory lacks are taken from
+SETOOLS, which ships CPU stubs and default configs, with a warning for each.
+A referenced file that is in neither place is an error.
+
+.. code-block:: bash
+
+   $ labgrid-client bootstrap output/images/
 
 QuartusHPSDriver
 ~~~~~~~~~~~~~~~~

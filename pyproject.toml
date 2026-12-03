@@ -221,6 +221,7 @@ extend-exclude = [
 include = [
   "**/pyproject.toml",
   "examples/**/*.py",
+  "labgrid/driver/alifsetoolsdriver.py",
   "labgrid/driver/httpvideodriver.py",
   "labgrid/driver/manualswitchdriver.py",
   "labgrid/driver/openfpgaloaderdriver.py",
@@ -240,6 +241,7 @@ include = [
   "labgrid/util/exceptions.py",
   "labgrid/util/netns.py",
   "labgrid/tapfwd.py",
+  "tests/test_alifsetools.py",
   "tests/test_netns.py",
   "tests/test_tapfwd.py",
 ]

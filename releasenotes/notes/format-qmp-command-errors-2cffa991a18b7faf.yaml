@@ -1,0 +1,7 @@
+---
+fixes:
+  - |
+    QEMU monitor commands now raise ``QMPError`` with the error class and
+    description when QEMU returns a structured error response. Previously,
+    passing the response dictionary to ``QMPError`` raised ``TypeError``
+    before callers could handle the command failure.

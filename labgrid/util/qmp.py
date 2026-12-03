@@ -44,7 +44,10 @@ class QMPMonitor:
         while answer.get("event"):
             answer = self._read_parse_json()
         if "error" in answer:
-            raise QMPError(answer["error"])
+            error = answer["error"]
+            if isinstance(error, dict) and "class" in error and "desc" in error:
+                raise QMPError(f"{error['class']}: {error['desc']}")
+            raise QMPError(str(error))
         return answer["return"]
 
 

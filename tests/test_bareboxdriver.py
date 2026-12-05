@@ -76,3 +76,15 @@ class TestBareboxDriver:
         with pytest.raises(TIMEOUT):
             t.activate(d)
         assert d.console.expect.call_count == 2
+
+    def test_barebox_run_not_at_prompt(self, target_with_fakeconsole, mocker):
+        t = target_with_fakeconsole
+        d = BareboxDriver(t, "barebox")
+        d = t.get_driver(BareboxDriver, activate=False)
+        # mock for d._run('echo $global.loglevel')
+        d._run = mocker.MagicMock(return_value=(['7'], [], 0))
+        t.activate(d)
+        del d._run  # use the real _run again
+        d._status = 0
+        with pytest.raises(AssertionError):
+            d.run("test")

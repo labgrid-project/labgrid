@@ -83,8 +83,7 @@ class SmallUBootDriver(UBootDriver):
         # TODO: use codec, decodeerrors
 
         # Check if Uboot is in command line mode
-        if self._status != 1:
-            return None
+        assert self._status == 1, "U-Boot is not at the prompt"
 
         marker = gen_marker()
 

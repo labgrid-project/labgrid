@@ -8,7 +8,7 @@ import sys
 import traceback
 import logging
 
-from .ssh import get_ssh_connect_timeout
+from .ssh import sshmanager
 
 def b2s(b):
     return base64.b85encode(b).decode('ascii')
@@ -55,13 +55,9 @@ class AgentWrapper:
                 agent_data = agent_fd.read()
             agent_hash = hashlib.sha256(agent_data).hexdigest()
             agent_remote = os.path.join(agent_prefix, f'.labgrid_agent_{agent_hash}.py')
-            connect_timeout = get_ssh_connect_timeout()
-            ssh_opts = f'ssh -x -o ConnectTimeout={connect_timeout} -o PasswordAuthentication=no'.split()
-            subprocess.check_call(
-                ['rsync', '-e', ' '.join(ssh_opts), '-tq', agent,
-                 f'{host}:{agent_remote}'],
-            )
-            which = subprocess.call(ssh_opts + [host, '--', 'which', 'labgrid-python3'], stdout=subprocess.DEVNULL)
+            ssh = sshmanager.get(host)
+            ssh.put_file(agent, agent_remote, quiet=True)
+            _, _, which = ssh.run('which labgrid-python3')
             agent_python = "labgrid-python3" if not which else "python3"
             if agent_python == "python3":
                 self.logger.debug(
@@ -69,7 +65,7 @@ class AgentWrapper:
                     host
                 )
             self.agent = subprocess.Popen(
-                ssh_opts + [host, '--', agent_python, agent_remote],
+                ssh.get_prefix() + ['--', agent_python, agent_remote],
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 start_new_session=True,

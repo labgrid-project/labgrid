@@ -192,6 +192,8 @@ class NetworkPowerDriver(Driver, PowerResetMixin, PowerProtocol):
 
         if url.port:
             backend_port = url.port
+        elif url.scheme == 'telnet':
+            backend_port = 23
         elif url.scheme == 'http':
             backend_port = 80
         elif url.scheme == 'https':
@@ -207,7 +209,8 @@ class NetworkPowerDriver(Driver, PowerResetMixin, PowerProtocol):
         # construct proxied host parameter
         query = f'?{url.query}' if url.query else ''
         user_pass = f'{url.netloc.split("@")[0]}@' if '@' in url.netloc else ''
-        self._host = f'{url.scheme}://{user_pass}{self._host}:{self._port}{url.path}{query}'
+        hostname = f'[{self._host}]' if ':' in self._host else self._host
+        self._host = f'{url.scheme}://{user_pass}{hostname}:{self._port}{url.path}{query}'
         self._port = None
 
         return True

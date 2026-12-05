@@ -292,6 +292,28 @@ Currently available are:
   Controls *PoE switches* running OpenWrt using the
   `ubus interface <https://openwrt.org/docs/techref/ubus>`__,
 
+``wti``
+  Controls *WTI NPS, IPS and NBB* switches via Telnet. See the
+  `WTI NPS-115 product page <https://www.wti.com/products/nps-115-remote-telnet-network-power-switch>`_.
+  Install the ``telnet`` extra and disable command confirmations on the switch.
+  Each operation opens a connection with a 10-second timeout for connecting and
+  for each prompt. On/off commands are verified against the outlet status table.
+
+  Use a ``telnet://`` URL for ``host``. The TCP port defaults to 23.
+  If the switch requires a password, include it as shown below and
+  percent-encode any reserved URL characters in it. Keep credentials in a
+  private configuration. Outlet indices range from 1 to 8.
+
+  .. code-block:: yaml
+
+     resources:
+       NetworkPowerPort:
+         model: wti
+         host: 'telnet://:secret@pdu.example.com:23'
+         index: 3
+     drivers:
+       NetworkPowerDriver: {}
+
 Used by:
   - `NetworkPowerDriver`_
 

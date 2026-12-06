@@ -143,7 +143,7 @@ class SSHDriver(CommandMixin, Driver, CommandProtocol, FileTransferProtocol, Por
         proxy_cmd = proxymanager.get_command(self.networkservice, address, self.networkservice.port, ifname)
         if proxy_cmd:  # only proxy if needed
             args += [
-                "-o", f"ProxyCommand={' '.join(proxy_cmd)} 2>{self.tmpdir}/proxy-stderr"
+                "-o", f"ProxyCommand={shlex.join(proxy_cmd)} 2>{self.tmpdir}/proxy-stderr"
             ]
 
         env = os.environ.copy()

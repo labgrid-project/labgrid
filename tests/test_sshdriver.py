@@ -1,5 +1,6 @@
 import pytest
 import socket
+import subprocess
 
 from labgrid import Environment
 from labgrid.driver import SSHDriver, ExecutionError
@@ -342,3 +343,24 @@ def test_unix_socket_forward(ssh_localhost, tmpdir):
                 send_socket.send(test_string.encode("utf-8"))
 
                 assert client_socket.recv(16).decode("utf-8") == test_string
+
+def test_proxy_command_is_quoted(target, ssh_driver_mocked, mocker):
+    # ssh runs ProxyCommand through the user's shell, so the proxy argv must be quoted
+    # (as ProxyManager._get_connection does with shlex.join)
+    proxy_cmd = [
+        "ssh", "-x", "proxyhost", "--", "sudo", "--non-interactive",
+        "labgrid-bound-connect", "eth0; touch /tmp/labgrid-test #", "1.2.3.4", "22",
+    ]
+    mocker.patch("labgrid.driver.sshdriver.proxymanager.get_command", return_value=proxy_cmd)
+    popen = subprocess.Popen
+
+    target.activate(ssh_driver_mocked)
+
+    proxy_args = [
+        arg
+        for call in popen.call_args_list
+        for arg in call.args[0]
+        if isinstance(arg, str) and arg.startswith("ProxyCommand=")
+    ]
+    assert len(proxy_args) == 1
+    assert "'eth0; touch /tmp/labgrid-test #'" in proxy_args[0]

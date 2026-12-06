@@ -1,0 +1,6 @@
+---
+fixes:
+  - |
+    The ``SSHDriver`` now uses shlex.join to escape possible shell characters
+    injected into the ``ProxyCommand``. Not a security issue since SSH refuses
+    to run commands with shell characters.

@@ -262,7 +262,6 @@ exclude = [
   "labgrid/util/agents/netns.py",
   "labgrid/util/helper.py",
   "labgrid/util/managedfile.py",
-  "labgrid/util/snmp.py",
   "labgrid/util/ssh.py",
   "labgrid/util/timeout.py",
   "tests/**/*.py",

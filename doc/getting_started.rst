@@ -42,6 +42,42 @@ Start by cloning the repository and installing labgrid:
     labgrid-venv $ git clone https://github.com/labgrid-project/labgrid
     labgrid-venv $ cd labgrid && pip install .
 
+Install Distribution Package
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Labgrid is packaged for the following Linux distributions:
+
+- `Debian <https://tracker.debian.org/pkg/labgrid>`__: 13 (trixie) via
+  `backports <https://backports.debian.org/Instructions/>`__, testing and
+  unstable
+- `Ubuntu <https://launchpad.net/ubuntu/+source/labgrid>`__: 26.04 (resolute)
+  and later
+
+The library is packaged as ``python3-labgrid``.
+The tools are split into the ``labgrid-client``, ``labgrid-coordinator``,
+``labgrid-exporter`` and ``labgrid-utils`` packages.
+The packaged version may lag behind the latest labgrid release, see the links
+above for the version shipped by each distribution release.
+
+.. note::
+   Debian 11 (bullseye), Debian 12 (bookworm) and Ubuntu 22.04 (jammy) ship
+   labgrid 0.3.1 or 0.4.1.
+   Do not use these packages.
+   They predate the switch to gRPC in labgrid 25.0 and are not compatible with
+   a current coordinator, exporter or client.
+
+.. warning::
+   Distribution packages depend on the versions of labgrid's dependencies
+   shipped by the distribution, which may be older than those required by
+   labgrid.
+   Before opening an `Issue <https://github.com/labgrid-project/labgrid/issues>`__,
+   reproduce the problem with labgrid installed into a virtualenv as
+   described above.
+   Report packaging issues to the respective distribution instead:
+
+   - `Debian <https://bugs.debian.org/src:labgrid>`__
+   - `Ubuntu <https://bugs.launchpad.net/ubuntu/+source/labgrid>`__
+
 Test Installation
 ~~~~~~~~~~~~~~~~~
 

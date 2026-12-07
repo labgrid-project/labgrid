@@ -22,7 +22,7 @@ class NSSocket(socket.socket):
 
     There are certain socket operations that must be called in the network
     namespace to work properly. Instead of making custom wrappers for thes in
-    the NetNamespace object, the NSSocket class derives from `socket.socket`,
+    the NetNamespace object, the NSSocket class derives from ``socket.socket``,
     but transparently redirects applicable socket calls into the namespace.
     This relies on the namespace tracking a mirror socket file descriptor for
     each created NSSocket, and when NSSocket forwards calls into the network

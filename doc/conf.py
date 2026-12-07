@@ -189,6 +189,9 @@ texinfo_documents = [
 # -- Options for autodoc --------------------------------------------------
 
 autodoc_member_order = 'bysource'
+# Don't document members with docstrings inherited from (third-party) base
+# classes: their formatting is outside of our control and may break the build.
+autodoc_inherit_docstrings = False
 # TODO: __annotate_func__ can be dropped once
 # https://github.com/sphinx-doc/sphinx/commit/78148440556d3e5962771c1025c85b253ccd73c8
 # is part of a sphinx release

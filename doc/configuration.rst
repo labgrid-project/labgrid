@@ -2208,7 +2208,7 @@ Implements:
 
 Arguments:
   - txdelay (float, default=0.0): time in seconds to wait before sending a chunk
-  - txchunk (int, default=1): number of bytes the `txdelay` should apply to
+  - txchunk (int, default=1): number of bytes the ``txdelay`` should apply to
   - timeout (float, default=3.0): time in seconds to wait for a network serial port before
     an error occurs
   - linesep (str, default="\n"): the separator when sending complete lines
@@ -2474,7 +2474,7 @@ Implements:
 Arguments:
   - cmd (str): command to execute and then bind to.
   - txdelay (float, default=0.0): time in seconds to wait before sending a chunk
-  - txchunk (int, default=1): number of bytes the `txdelay` should apply to
+  - txchunk (int, default=1): number of bytes the ``txdelay`` should apply to
   - linesep (str, default="\n"): the separator when sending complete lines
 
 AndroidFastbootDriver
@@ -2607,7 +2607,7 @@ Implements:
 
 Arguments:
   - image (str): optional, key in :ref:`images <labgrid-device-config-images>` containing the path
-    of the bitstream, if not specified when calling `load()`
+    of the bitstream, if not specified when calling ``load()``
   - board (str): optional, the FPGA board identifier
   - frequency (int): optional, force a non-default programmer frequency in Hz
 

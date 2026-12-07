@@ -217,11 +217,11 @@ restricted to the ``resources``, ``drivers`` and ``options`` keys:
     eth_iface: 'eth0'
 
 ``labgrid-client show`` displays the remote place config of a place.
-The remote place config is applied whenever a `RemotePlace` resource is
+The remote place config is applied whenever a :any:`RemotePlace` resource is
 created, resulting in the following order:
 
 - Environment config's options are set in ``Target.options``.
-- Environment config's resources defined before the `RemotePlace` are created.
+- Environment config's resources defined before the :any:`RemotePlace` are created.
 - Place's matched resources are created
   (defined via ``labgrid-client add-match``,
   ``labgrid-client add-named-match``).
@@ -231,7 +231,7 @@ created, resulting in the following order:
   point.
 - Remote place config's options are added to ``Target.options`` (existing
   options are not overwritten).
-- Environment config's resources defined after the `RemotePlace` are created.
+- Environment config's resources defined after the :any:`RemotePlace` are created.
 - Environment config's drivers are created.
   Their bindings are resolved against the resources/drivers created up to this
   point.
@@ -242,7 +242,7 @@ created, resulting in the following order:
 
 To leave out or override resources and drivers from the remote place config,
 list them in the ``ignore_resources`` and ``ignore_drivers`` arguments of the
-`RemotePlace` in the environment configuration.
+:any:`RemotePlace` in the environment configuration.
 
 For example, imagine someone wants to use the above place, but log in via a
 second interface as a different user requiring an SSH key.

@@ -806,7 +806,7 @@ Then you just add a line (using ``git commit -s``) saying:
   Signed-off-by: Random J Developer <random@developer.example.org>
 
 We follow `git's submission policy
-<https://www.kernel.org/pub/software/scm/git/docs/SubmittingPatches.html>` for
+<https://www.kernel.org/pub/software/scm/git/docs/SubmittingPatches.html>`_ for
 author names:
 
 Please use a known identity in the ``Signed-off-by`` trailer, since we cannot

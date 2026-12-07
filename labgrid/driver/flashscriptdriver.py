@@ -1,6 +1,7 @@
 import attr
 
 from ..factory import target_factory
+from ..protocol import BootstrapProtocol
 from ..step import step
 from ..util.managedfile import ManagedFile
 from .common import Driver
@@ -10,13 +11,14 @@ from ..util.helper import processwrapper
 
 @target_factory.reg_driver
 @attr.s(eq=False)
-class FlashScriptDriver(Driver):
+class FlashScriptDriver(Driver, BootstrapProtocol):
     bindings = {
         "device": {
             "USBFlashableDevice",
             "NetworkUSBFlashableDevice",
         },
     }
+    priorities = {BootstrapProtocol: -10}
     script = attr.ib(
         default=None,
         validator=attr.validators.optional(attr.validators.instance_of(str)),
@@ -63,3 +65,14 @@ class FlashScriptDriver(Driver):
         processwrapper.check_wrapped_output(
             self.device, cmd, print_on_silent_log=True, timeout=timeout
         )
+
+    @Driver.check_active
+    @step(args=["filename"])
+    def load(self, filename):
+        """
+        Runs the configured script with filename available as {image}
+
+        Args:
+            filename (str): path on the host providing the device, it is not transferred
+        """
+        self.flash(image=filename)

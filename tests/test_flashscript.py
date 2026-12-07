@@ -71,3 +71,13 @@ def test_argument_device_expansion(target, resource, driver):
 def test_argument_file_expansion(target, driver):
     value = capture_argument_expansion(driver, "file.local_path")
     assert os.path.samefile(value, "/bin/sh")
+
+
+def test_load(target, driver, mocker):
+    target.env = mocker.MagicMock()
+    target.env.config.get_image_path.return_value = "/bin/sh"
+    driver.script = "script"
+    with tempfile.NamedTemporaryFile() as f:
+        driver.args = ["-c", f"echo -n {{image}} > {f.name}"]
+        driver.load("/srv/images")
+        assert f.read().decode("utf-8") == "/srv/images"

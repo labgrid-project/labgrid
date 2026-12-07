@@ -227,7 +227,6 @@ exclude = [
   "labgrid/driver/__init__.py",
   "labgrid/driver/bareboxdriver.py",
   "labgrid/driver/consoleexpectmixin.py",
-  "labgrid/driver/fake.py",
   "labgrid/driver/fastbootdriver.py",
   "labgrid/driver/flashscriptdriver.py",
   "labgrid/driver/gpiodriver.py",

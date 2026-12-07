@@ -87,3 +87,11 @@ def test_wait(target, mocker, resource):
     mocker.patch.dict(FlashScriptDriver.bindings, {"device": {"MockFlashableDevice"}})
     FlashScriptDriver(target, name=None, wait=7)
     assert resource.timeout == 7.0
+
+
+def test_script_on_host(target, driver):
+    with tempfile.NamedTemporaryFile() as f:
+        driver.script = ":/bin/sh"
+        driver.args = ["-c", f"echo -n {{image}} > {f.name}"]
+        driver.load("/srv/images")
+        assert f.read().decode("utf-8") == "/srv/images"

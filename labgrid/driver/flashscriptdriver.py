@@ -50,25 +50,33 @@ class FlashScriptDriver(Driver, BootstrapProtocol):
         Transfers and remotely executes the script
 
         Args:
-            script (str): optional, path to the script to write to bound Flashable Device
+            script (str): optional, path to the script to write to bound Flashable Device,
+                a path starting with ':' is a script on the host providing the device,
+                which is executed there without transferring it
             args (list of str): optional, arguments for the script, overriding the configured ones
             timeout (int): optional, timeout for the script in seconds
             image (str): optional, path on the host providing the device, available as {image}
         """
         if script is None and self.script is not None:
-            script = self.target.env.config.get_image_path(self.script)
+            script = self.script
+            if not script.startswith(":"):
+                script = self.target.env.config.get_image_path(script)
         assert script, "flash requires a script"
 
         if args is None:
             args = self.args
 
-        mf = ManagedFile(script, self.device)
-        mf.sync_to_resource()
-
-        keys = {"device": self.device, "file": mf}
+        keys = {"device": self.device}
+        if script.startswith(":"):
+            path = script[1:]
+        else:
+            mf = ManagedFile(script, self.device)
+            mf.sync_to_resource()
+            keys["file"] = mf
+            path = mf.get_remote_path()
         if image is not None:
             keys["image"] = image
-        cmd = [mf.get_remote_path()] + [a.format(**keys) for a in args]
+        cmd = [path] + [a.format(**keys) for a in args]
 
         self.logger.debug("Running command '%s'", " ".join(cmd))
         processwrapper.check_wrapped_output(

@@ -9,10 +9,7 @@ class NoConfigFoundError(Exception):
 @attr.s(eq=False)
 class NoSupplierFoundError(Exception):
     msg = attr.ib(validator=attr.validators.instance_of(str))
-    filter = attr.ib(
-        default=None,
-        validator=attr.validators.optional(attr.validators.instance_of(set))
-    )
+    filter = attr.ib(default=None, validator=attr.validators.optional(attr.validators.instance_of(set)))
 
 
 @attr.s(eq=False)
@@ -22,18 +19,12 @@ class InvalidConfigError(Exception):
 
 @attr.s(eq=False)
 class NoDriverFoundError(NoSupplierFoundError):
-    found = attr.ib(
-        default=None,
-        validator=attr.validators.optional(attr.validators.instance_of(list))
-    )
+    found = attr.ib(default=None, validator=attr.validators.optional(attr.validators.instance_of(list)))
 
 
 @attr.s(eq=False)
 class NoResourceFoundError(NoSupplierFoundError):
-    found = attr.ib(
-        default=None,
-        validator=attr.validators.optional(attr.validators.instance_of(list))
-    )
+    found = attr.ib(default=None, validator=attr.validators.optional(attr.validators.instance_of(list)))
 
 
 @attr.s(eq=False)

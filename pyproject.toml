@@ -250,7 +250,6 @@ exclude = [
   "labgrid/resource/__init__.py",
   "labgrid/resource/base.py",
   "labgrid/resource/common.py",
-  "labgrid/resource/modbusrtu.py",
   "labgrid/resource/power.py",
   "labgrid/resource/remote.py",
   "labgrid/resource/suggest.py",

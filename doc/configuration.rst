@@ -3880,7 +3880,8 @@ Implements:
 
 Arguments:
   - script (str): optional, key in :ref:`images <labgrid-device-config-images>`
-    containing the script to execute for writing of the flashable device
+    containing the script to execute for writing of the flashable device, or
+    the path of a script on the host providing the device prefixed with ``:``
   - args (list of str): optional, list of arguments for flash script execution
   - wait (float): optional, seconds to wait for the device to appear,
     defaults to the timeout of the resource
@@ -3901,7 +3902,8 @@ following keys:
 Key        Description
 ========== =========================================================
 ``device`` The :any:`Resource` bound to the driver
-``file``   The :any:`ManagedFile` used to track the flashable script
+``file``   The :any:`ManagedFile` used to track the flashable script, not
+           set for a script on the host providing the device
 ``image``  The path given to ``load()``, or as ``image`` to ``flash()``
 ========== =========================================================
 
@@ -3932,6 +3934,26 @@ preferred.
 
    $ rsync -a images/ exporter:/srv/images/
    $ labgrid-client -p myplace bootstrap /srv/images
+
+A script installed on the host providing the device, for example next to the
+vendor tool it wraps, is given with a ``:`` prefix, like the remote side of
+``labgrid-client scp``.
+It is executed in place, so neither the script nor an environment config with
+:ref:`images <labgrid-device-config-images>` is needed on the client:
+
+.. code-block:: yaml
+
+   FlashScriptDriver:
+     script: ':/usr/local/bin/flash-foo'
+     args:
+       - '{device.devnode}'
+       - '{image}'
+
+The same works for ``labgrid-client flashscript``:
+
+.. code-block:: bash
+
+   $ labgrid-client -p myplace flashscript :/usr/local/bin/flash-foo '{device.devnode}' /srv/images
 
 HTTPVideoDriver
 ~~~~~~~~~~~~~~~

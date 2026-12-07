@@ -261,7 +261,6 @@ exclude = [
   "labgrid/util/agent.py",
   "labgrid/util/agents/netns.py",
   "labgrid/util/helper.py",
-  "labgrid/util/loop.py",
   "labgrid/util/managedfile.py",
   "labgrid/util/marker.py",
   "labgrid/util/snmp.py",

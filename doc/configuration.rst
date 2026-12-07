@@ -3876,7 +3876,7 @@ Binds to:
     - `NetworkUSBFlashableDevice`_
 
 Implements:
-  - None (yet)
+  - :any:`BootstrapProtocol`
 
 Arguments:
   - script (str): optional, key in :ref:`images <labgrid-device-config-images>`
@@ -3900,7 +3900,7 @@ Key        Description
 ========== =========================================================
 ``device`` The :any:`Resource` bound to the driver
 ``file``   The :any:`ManagedFile` used to track the flashable script
-``image``  The path given as ``image`` to ``flash()``, if any
+``image``  The path given to ``load()``, or as ``image`` to ``flash()``
 ========== =========================================================
 
 Properties of these keys can be selected using the Python format string syntax,
@@ -3911,6 +3911,24 @@ The ``image`` path is passed as is and not transferred, so it has to exist on
 the host providing the device.
 This allows images made of several files, which are copied to the host
 beforehand.
+
+As a :any:`BootstrapProtocol` driver, ``load()`` and ``labgrid-client
+bootstrap`` run the script with the given path as ``{image}``.
+If the target has another :any:`BootstrapProtocol` driver, that one is
+preferred.
+
+.. code-block:: yaml
+
+   FlashScriptDriver:
+     script: 'foo'
+     args:
+       - '--device={device.devnode}'
+       - '--images={image}'
+
+.. code-block:: bash
+
+   $ rsync -a images/ exporter:/srv/images/
+   $ labgrid-client -p myplace bootstrap /srv/images
 
 HTTPVideoDriver
 ~~~~~~~~~~~~~~~

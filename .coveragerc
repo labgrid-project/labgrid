@@ -1,6 +1,6 @@
 [run]
 omit =
-    labgrid/remote/generated/*
+    */labgrid/remote/generated/*
 patch = subprocess
 
 [report]

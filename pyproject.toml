@@ -235,7 +235,6 @@ exclude = [
   "labgrid/driver/quartushpsdriver.py",
   "labgrid/driver/resetdriver.py",
   "labgrid/driver/serialdriver.py",
-  "labgrid/driver/sfemulatordriver.py",
   "labgrid/driver/shelldriver.py",
   "labgrid/driver/sigrokdriver.py",
   "labgrid/driver/smallubootdriver.py",

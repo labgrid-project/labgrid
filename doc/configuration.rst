@@ -3900,11 +3900,17 @@ Key        Description
 ========== =========================================================
 ``device`` The :any:`Resource` bound to the driver
 ``file``   The :any:`ManagedFile` used to track the flashable script
+``image``  The path given as ``image`` to ``flash()``, if any
 ========== =========================================================
 
 Properties of these keys can be selected using the Python format string syntax,
 e.g. ``{device.devnode}`` to select the device node path of a
 :any:`USBFlashableDevice`.
+
+The ``image`` path is passed as is and not transferred, so it has to exist on
+the host providing the device.
+This allows images made of several files, which are copied to the host
+beforehand.
 
 HTTPVideoDriver
 ~~~~~~~~~~~~~~~

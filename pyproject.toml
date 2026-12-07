@@ -240,7 +240,6 @@ exclude = [
   "labgrid/driver/smallubootdriver.py",
   "labgrid/driver/sshdriver.py",
   "labgrid/driver/ubootdriver.py",
-  "labgrid/driver/usbhidrelay.py",
   "labgrid/driver/usbloader.py",
   "labgrid/driver/usbstoragedriver.py",
   "labgrid/driver/usbvideodriver.py",

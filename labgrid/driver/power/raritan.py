@@ -5,6 +5,7 @@ Documentation sources:
 * http://support.raritan.com/px3/version-3.0.3/user-guides/PX3-0B-v3.0-E.pdf
 * https://cdn1.raritan.com/download/pdu-g2/4.0.20/MIB_Usage_4.0.20_49038.pdf
 """
+
 from ..exception import ExecutionError
 from ...util.snmp import SimpleSNMP
 
@@ -13,7 +14,7 @@ OID = ".1.3.6.1.4.1.13742.6.4.1.2.1"
 
 
 def power_set(host, port, index, value):
-    _snmp = SimpleSNMP(host, 'private', port=port)
+    _snmp = SimpleSNMP(host, "private", port=port)
     outlet_control_oid = "{}.2.1.{}".format(OID, index)
 
     _snmp.set(outlet_control_oid, str(int(value)))
@@ -21,7 +22,7 @@ def power_set(host, port, index, value):
 
 
 def power_get(host, port, index):
-    _snmp = SimpleSNMP(host, 'public', port=port)
+    _snmp = SimpleSNMP(host, "public", port=port)
     output_status_oid = "{}.3.1.{}".format(OID, index)
 
     value = _snmp.get(output_status_oid)

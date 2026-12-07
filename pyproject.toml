@@ -229,7 +229,6 @@ exclude = [
   "labgrid/driver/consoleexpectmixin.py",
   "labgrid/driver/fastbootdriver.py",
   "labgrid/driver/flashscriptdriver.py",
-  "labgrid/driver/power/raritan.py",
   "labgrid/driver/power/tplink.py",
   "labgrid/driver/powerdriver.py",
   "labgrid/driver/qemudriver.py",

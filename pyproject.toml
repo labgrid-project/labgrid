@@ -260,7 +260,6 @@ exclude = [
   "labgrid/target.py",
   "labgrid/util/agent.py",
   "labgrid/util/agents/netns.py",
-  "labgrid/util/agentwrapper.py",
   "labgrid/util/expect.py",
   "labgrid/util/helper.py",
   "labgrid/util/loop.py",

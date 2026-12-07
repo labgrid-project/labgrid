@@ -81,3 +81,9 @@ def test_load(target, driver, mocker):
         driver.args = ["-c", f"echo -n {{image}} > {f.name}"]
         driver.load("/srv/images")
         assert f.read().decode("utf-8") == "/srv/images"
+
+
+def test_wait(target, mocker, resource):
+    mocker.patch.dict(FlashScriptDriver.bindings, {"device": {"MockFlashableDevice"}})
+    FlashScriptDriver(target, name=None, wait=7)
+    assert resource.timeout == 7.0

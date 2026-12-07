@@ -3882,6 +3882,8 @@ Arguments:
   - script (str): optional, key in :ref:`images <labgrid-device-config-images>`
     containing the script to execute for writing of the flashable device
   - args (list of str): optional, list of arguments for flash script execution
+  - wait (float): optional, seconds to wait for the device to appear,
+    defaults to the timeout of the resource
 
 The FlashScriptDriver allows running arbitrary programs to flash a device.
 Some SoC or devices may require custom, one-off, or proprietary programs to
@@ -3924,6 +3926,7 @@ preferred.
      args:
        - '--device={device.devnode}'
        - '--images={image}'
+     wait: 10
 
 .. code-block:: bash
 

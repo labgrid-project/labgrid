@@ -685,6 +685,54 @@ Code
 - Use `isort <https://pypi.python.org/pypi/isort>`_ to sort the import
   statements.
 
+General Contribution Guidelines
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+- New dependencies should be kept minimal (bigger attack surface, new python
+  release compatibility, packaging for
+  `meta-labgrid <https://github.com/labgrid-project/meta-labgrid/>`_,
+  `Debian <https://packages.debian.org/sid/python3-labgrid>`_ etc. becomes
+  harder).
+  Make sure new dependencies are actively maintained and their implicit
+  dependency tree is small.
+- Don't add thread-safety mechanisms, labgrid in general is not intended to be
+  used from multiple threads.
+
+Driver Contribution Guidelines
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+- Do not add original code for DUT interaction, rather call external tools or
+  libraries.
+- Required tools on the exporter are expected to be installed beforehand, see
+  `device-config <https://labgrid.readthedocs.io/en/latest/man/device-config.html#tools-keys>`_
+  (Exceptions are agent code and sudo helpers, see below).
+- Support for network PDUs should be implemented in
+  `pdudaemon <https://github.com/pdudaemon/pdudaemon>`_ instead.
+- NetworkPowerDriver backends (``labgrid/driver/power/``) should (if possible)
+  set the module-level ``PORT`` variable for proxying TCP connections over SSH.
+- Agents (``labgrid/util/agents/``) can be implemented when Python code needs to
+  be executed on the exporter.
+  Agent dependencies must be documented (installable system-wide or in a
+  virtualenv pointed to by ``labgrid-python3``).
+- Implement a sudo helper (``helpers/``) when root permissions are needed for
+  command execution on exporters.
+  Sudo helpers must not require additional Python dependencies.
+- Add a new protocol if multiple drivers perform comparable actions, so they
+  follow the same unified interface.
+- Drivers must work with and without environment (``self.target.env`` is
+  ``None`` without an environment).
+- Drivers must work on local and remote resources (use
+  ``processwrapper.check_wrapped_output()`` or
+  ``self.<resource>.wrap_command()``).
+- Driver activation ``on_activate()`` → ``on_deactivate()`` →
+  ``on_activate()`` must work.
+- Driver methods requiring activation must be decorated with
+  ``@Driver.check_active``.
+- Prefer labgrid's processwrapper over subprocess if possible
+  (use ``loglevel=DEBUG`` for helper calls).
+- Apply ``@step()`` decorators if a method should emit a step logger message.
+  Do not overly use the decorator to keep log output somewhat readable.
+
 Documentation
 ~~~~~~~~~~~~~
 

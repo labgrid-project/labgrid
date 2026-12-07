@@ -259,7 +259,6 @@ exclude = [
   "labgrid/strategy/ubootstrategy.py",
   "labgrid/target.py",
   "labgrid/util/agent.py",
-  "labgrid/util/agents/ftdigpio.py",
   "labgrid/util/agents/netns.py",
   "labgrid/util/agents/sysfsgpio.py",
   "labgrid/util/agentwrapper.py",

@@ -27,6 +27,15 @@ class FlashScriptDriver(Driver, BootstrapProtocol):
         default=attr.Factory(list),
         validator=attr.validators.optional(attr.validators.instance_of(list)),
     )
+    wait = attr.ib(
+        default=None,
+        validator=attr.validators.optional(attr.validators.instance_of((int, float))),
+    )
+
+    def __attrs_post_init__(self):
+        super().__attrs_post_init__()
+        if self.wait is not None:
+            self.device.timeout = float(self.wait)
 
     def on_activate(self):
         pass

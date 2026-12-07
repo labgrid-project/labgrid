@@ -1,0 +1,10 @@
+---
+features:
+  - |
+    The FlashScriptDriver now implements the BootstrapProtocol, so it can be
+    used by ``labgrid-client bootstrap``. ``load()`` runs the script with the
+    given path available as ``{image}`` in ``args``. The path is not
+    transferred, so images made of several files can be placed on the
+    exporter beforehand. A script starting with ``:`` is a path on the
+    exporter, which is run there instead of being transferred. A new ``wait``
+    argument sets how long to wait for the device to appear.

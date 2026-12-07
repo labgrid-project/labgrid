@@ -1,4 +1,5 @@
 """All GPIO-related drivers"""
+
 import attr
 
 from ..factory import target_factory
@@ -12,7 +13,6 @@ from ..util.agentwrapper import AgentWrapper
 @target_factory.reg_driver
 @attr.s(eq=False)
 class GpioDigitalInputDriver(Driver, DigitalInputProtocol):
-
     bindings = {
         "gpio": {"SysfsGPIO", "MatchedSysfsGPIO", "NetworkSysfsGPIO"},
     }
@@ -27,7 +27,7 @@ class GpioDigitalInputDriver(Driver, DigitalInputProtocol):
         else:
             host = None
         self.wrapper = AgentWrapper(host)
-        self.proxy = self.wrapper.load('sysfsgpio')
+        self.proxy = self.wrapper.load("sysfsgpio")
 
     def on_deactivate(self):
         self.wrapper.close()
@@ -37,13 +37,12 @@ class GpioDigitalInputDriver(Driver, DigitalInputProtocol):
     @Driver.check_active
     @step(result=True)
     def get(self):
-        return self.proxy.get(self.gpio.index, self.gpio.invert, 'in')
+        return self.proxy.get(self.gpio.index, self.gpio.invert, "in")
 
 
 @target_factory.reg_driver
 @attr.s(eq=False)
 class GpioDigitalOutputDriver(Driver, DigitalOutputProtocol):
-
     bindings = {
         "gpio": {"SysfsGPIO", "MatchedSysfsGPIO", "NetworkSysfsGPIO"},
     }
@@ -58,7 +57,7 @@ class GpioDigitalOutputDriver(Driver, DigitalOutputProtocol):
         else:
             host = None
         self.wrapper = AgentWrapper(host)
-        self.proxy = self.wrapper.load('sysfsgpio')
+        self.proxy = self.wrapper.load("sysfsgpio")
 
     def on_deactivate(self):
         self.wrapper.close()
@@ -66,7 +65,7 @@ class GpioDigitalOutputDriver(Driver, DigitalOutputProtocol):
         self.proxy = None
 
     @Driver.check_active
-    @step(args=['status'])
+    @step(args=["status"])
     def set(self, status):
         self.proxy.set(self.gpio.index, self.gpio.invert, status)
 

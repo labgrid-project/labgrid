@@ -1192,14 +1192,13 @@ class Exporter:
             "params": params,
         }
         proxy_req = self.isolated
+        proxy = self.hostname if self.isolated else getfqdn()
         if issubclass(export_cls, ResourceExport):
-            res = group[resource_name] = export_cls(
-                config, host=self.hostname, proxy=getfqdn(), proxy_required=proxy_req
-            )
+            res = group[resource_name] = export_cls(config, host=self.hostname, proxy=proxy, proxy_required=proxy_req)
             res.poll()
         else:
             config["params"]["extra"] = {
-                "proxy": getfqdn(),
+                "proxy": proxy,
                 "proxy_required": proxy_req,
             }
             group[resource_name] = export_cls(config)

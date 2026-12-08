@@ -1,0 +1,19 @@
+---
+features:
+  - |
+    A new ``DebugProtocol`` allows drivers to run a debug server for the
+    target. It provides ``start()``, ``stop()`` and ``get_status()`` and
+    returns the local TCP ports of the requested services, such as a GDB
+    server.
+  - |
+    The new ``OpenOCDDebugDriver`` implements the ``DebugProtocol`` with the
+    GDB, telnet and TCL servers of OpenOCD. The ``debug_commands`` argument
+    sets the commands to start the debug server with. OpenOCD listens only on
+    the loopback interface, ports on an exporter are forwarded through SSH.
+    OpenOCD is stopped when the debug server is stopped, the driver is
+    deactivated or the connection to the exporter is lost.
+  - |
+    The new ``labgrid-client debug`` subcommand starts the debug server of a
+    place and forwards its services to local ports until it is interrupted
+    with CTRL+C. The ``--gdb``, ``--telnet`` and ``--tcl`` options select the
+    services and optionally their local ports.

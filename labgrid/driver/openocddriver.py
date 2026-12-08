@@ -9,9 +9,8 @@ from ..util.helper import processwrapper
 from .common import Driver
 
 
-@target_factory.reg_driver
 @attr.s(eq=False)
-class OpenOCDDriver(Driver, BootstrapProtocol):
+class OpenOCDBaseDriver(Driver):
     bindings = {
         "interface": {
             "AlteraUSBBlaster",
@@ -27,10 +26,8 @@ class OpenOCDDriver(Driver, BootstrapProtocol):
     search = attr.ib(
         default=attr.Factory(list), validator=attr.validators.optional(attr.validators.instance_of((str, list)))
     )
-    image = attr.ib(default=None, validator=attr.validators.optional(attr.validators.instance_of(str)))
     interface_config = attr.ib(default=None, validator=attr.validators.optional(attr.validators.instance_of(str)))
     board_config = attr.ib(default=None, validator=attr.validators.optional(attr.validators.instance_of(str)))
-    load_commands = attr.ib(default=None, validator=attr.validators.optional(attr.validators.instance_of(list)))
 
     def __attrs_post_init__(self):
         super().__attrs_post_init__()
@@ -84,6 +81,13 @@ class OpenOCDDriver(Driver, BootstrapProtocol):
 
         cmd += chain.from_iterable(("--command", f"{command}") for command in commands)
         return cmd
+
+
+@target_factory.reg_driver
+@attr.s(eq=False)
+class OpenOCDDriver(OpenOCDBaseDriver, BootstrapProtocol):
+    image = attr.ib(default=None, validator=attr.validators.optional(attr.validators.instance_of(str)))
+    load_commands = attr.ib(default=None, validator=attr.validators.optional(attr.validators.instance_of(list)))
 
     def _run_commands(self, commands: list):
         cmd = self._get_command(commands)

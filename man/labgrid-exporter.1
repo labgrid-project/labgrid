@@ -87,6 +87,9 @@ Isolated mode is useful when resources (such as NetworkSerialPorts) are not
 directly accessible from the clients.
 The client will then use SSH to create a port forward to the resource when
 needed.
+The published hostname, given with \-\-hostname or otherwise the fully qualified
+domain name, is used as the SSH host for the port forwards as well as for file
+transfers and remote agents, so clients only need to reach this one name.
 .SS \-n / \-\-name
 .sp
 This option is used to configure the exporter name under which resources are

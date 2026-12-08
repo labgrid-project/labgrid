@@ -32,7 +32,7 @@ OPTIONS
 --cacert
     path to CA certificate or CA bundle for verifying the coordinator (in PEM format)
 -i, --isolated
-    enable isolated mode (always request SSH forwards)
+    enable isolated mode (always request SSH forwards, implies --fqdn)
 -n, --name
     the public name of the exporter
 --hostname

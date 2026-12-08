@@ -1272,7 +1272,7 @@ def main():
         "--isolated",
         action="store_true",
         default=False,
-        help="enable isolated mode (always request SSH forwards)",
+        help="enable isolated mode (always request SSH forwards, implies --fqdn)",
     )
     parser.add_argument("--pystuck", action="store_true", help="enable pystuck")
     parser.add_argument(
@@ -1286,7 +1286,7 @@ def main():
 
     config = {
         "name": args.name or gethostname(),
-        "hostname": args.hostname or (getfqdn() if args.fqdn else gethostname()),
+        "hostname": args.hostname or (getfqdn() if args.fqdn or args.isolated else gethostname()),
         "resources": args.resources,
         "coordinator": args.coordinator,
         "credentials": get_client_credentials(args.tls, args.cacert),

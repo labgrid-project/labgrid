@@ -1,3 +1,4 @@
+import argparse
 import pytest
 from shutil import which
 import socket
@@ -6,6 +7,7 @@ import subprocess
 from labgrid.resource.remote import NetworkUSBDebugger
 from labgrid.resource.udev import USBDebugger
 from labgrid.driver.openocddriver import OpenOCDDebugDriver, OpenOCDDriver
+from labgrid.remote.client import ClientSession
 from labgrid.util.helper import get_free_port
 
 
@@ -97,3 +99,16 @@ def test_openocd_debug_server_remote(target, agent, mocker):
     d.stop()
 
     ssh.remove_port_forward.assert_called_once_with("localhost", 4000)
+
+
+def test_openocd_client_debug(target, debug_driver, agent, mocker, capsys):
+    session = object.__new__(ClientSession)
+    session.args = argparse.Namespace(name=None, gdb=None, telnet=None, tcl=None)
+    session.get_acquired_place = lambda: argparse.Namespace(name="test")
+    session._get_target = lambda place: target
+    mocker.patch("labgrid.remote.client.time", **{"sleep.side_effect": KeyboardInterrupt})
+
+    session.debug()
+
+    assert "gdb server listening on localhost:4000\n" in capsys.readouterr().out
+    agent.stop.assert_called_once()

@@ -1,0 +1,13 @@
+---
+upgrade:
+  - |
+    In isolated mode, the exporter now publishes the same name as host and as
+    proxy of its resources, so port forwards, file transfers and remote agents
+    all connect to it. Before, a client that could only reach the proxy name
+    could open a console, but failed to transfer files or run remote agents.
+    Without ``--hostname``, ``--isolated`` now implies ``--fqdn``, so the
+    published host changes from the system hostname to the fully qualified
+    domain name, also in the ``hostname`` variable of the exporter
+    configuration. With ``--hostname``, the proxy changes from the fully
+    qualified domain name to the given hostname, which clients now need to
+    reach via SSH.

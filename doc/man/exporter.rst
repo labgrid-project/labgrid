@@ -32,11 +32,11 @@ OPTIONS
 --cacert
     path to CA certificate or CA bundle for verifying the coordinator (in PEM format)
 -i, --isolated
-    enable isolated mode (always request SSH forwards)
+    enable isolated mode (always request SSH forwards, implies --fqdn)
 -n, --name
     the public name of the exporter
 --hostname
-    hostname (or IP) published for accessing resources
+    hostname (or IP) published for accessing resources (defaults to the system hostname, or FQDN if --fqdn or --isolated is given)
 --fqdn
     use fully qualified domain name as default for hostname
 -d, --debug
@@ -67,14 +67,16 @@ It defaults to the system hostname.
 For resources like USBSerialPort, USBGenericExport or USBSigrokExport, the
 exporter needs to provide a host name to set the exported value of the "host"
 key.
-If the system hostname is not resolvable via DNS, this option can be used to
-override this default with another name (or an IP address).
+It defaults to the system hostname, or to the fully qualified domain name if
+--fqdn or --isolated is given.
+If this name is not resolvable via DNS, this option can be used to override
+this default with another name (or an IP address).
 
 --fqdn
 ~~~~~~
 In some networks the fully qualified domain name may be needed to reach resources
 on an exporter. This option changes the default to fqdn when no --hostname is
-explicitly set.
+explicitly set. It is implied by --isolated.
 
 CONFIGURATION
 -------------

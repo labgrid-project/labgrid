@@ -385,8 +385,8 @@ class SSHDriver(CommandMixin, Driver, CommandProtocol, FileTransferProtocol):
         if all(remote_src) == dst.startswith(':'):
             raise ValueError("Either source or destination must be remote (start with :)")
 
-        src = [s.replace(':', '_:') for s in src]
-        dst = dst.replace(':', '_:')
+        src = [re.sub('^:', '_:', s) for s in src]
+        dst = re.sub('^:', '_:', dst)
 
         complete_cmd = [self._scp,
                 "-S", self._ssh,

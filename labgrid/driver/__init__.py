@@ -8,7 +8,7 @@ from .externalconsoledriver import ExternalConsoleDriver
 from .exception import CleanUpError, ExecutionError
 from .fastbootdriver import AndroidFastbootDriver
 from .dfudriver import DFUDriver
-from .openocddriver import OpenOCDDriver
+from .openocddriver import OpenOCDDriver, OpenOCDDebugDriver
 from .openfpgaloaderdriver import OpenFPGALoaderDriver
 from .quartushpsdriver import QuartusHPSDriver
 from .flashromdriver import FlashromDriver

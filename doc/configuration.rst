@@ -3876,12 +3876,15 @@ Binds to:
     - `NetworkUSBFlashableDevice`_
 
 Implements:
-  - None (yet)
+  - :any:`BootstrapProtocol`
 
 Arguments:
   - script (str): optional, key in :ref:`images <labgrid-device-config-images>`
-    containing the script to execute for writing of the flashable device
+    containing the script to execute for writing of the flashable device, or
+    the path of a script on the host providing the device prefixed with ``:``
   - args (list of str): optional, list of arguments for flash script execution
+  - wait (float): optional, seconds to wait for the device to appear,
+    defaults to the timeout of the resource
 
 The FlashScriptDriver allows running arbitrary programs to flash a device.
 Some SoC or devices may require custom, one-off, or proprietary programs to
@@ -3894,6 +3897,63 @@ Additional arguments may be passed with the ``args`` parameter.
 These arguments will be expanded as `Python format strings
 <https://docs.python.org/3/library/string.html#format-string-syntax>`_ with the
 following keys:
+
+========== =========================================================
+Key        Description
+========== =========================================================
+``device`` The :any:`Resource` bound to the driver
+``file``   The :any:`ManagedFile` used to track the flashable script, not
+           set for a script on the host providing the device
+``image``  The path given to ``load()``, or as ``image`` to ``flash()``
+========== =========================================================
+
+Properties of these keys can be selected using the Python format string syntax,
+e.g. ``{device.devnode}`` to select the device node path of a
+:any:`USBFlashableDevice`.
+
+The ``image`` path is passed as is and not transferred, so it has to exist on
+the host providing the device.
+This allows images made of several files, which are copied to the host
+beforehand.
+
+As a :any:`BootstrapProtocol` driver, ``load()`` and ``labgrid-client
+bootstrap`` run the script with the given path as ``{image}``.
+If the target has another :any:`BootstrapProtocol` driver, that one is
+preferred.
+
+.. code-block:: yaml
+
+   FlashScriptDriver:
+     script: 'foo'
+     args:
+       - '--device={device.devnode}'
+       - '--images={image}'
+     wait: 10
+
+.. code-block:: bash
+
+   $ rsync -a images/ exporter:/srv/images/
+   $ labgrid-client -p myplace bootstrap /srv/images
+
+A script installed on the host providing the device, for example next to the
+vendor tool it wraps, is given with a ``:`` prefix, like the remote side of
+``labgrid-client scp``.
+It is executed in place, so neither the script nor an environment config with
+:ref:`images <labgrid-device-config-images>` is needed on the client:
+
+.. code-block:: yaml
+
+   FlashScriptDriver:
+     script: ':/usr/local/bin/flash-foo'
+     args:
+       - '{device.devnode}'
+       - '{image}'
+
+The same works for ``labgrid-client flashscript``:
+
+.. code-block:: bash
+
+   $ labgrid-client -p myplace flashscript :/usr/local/bin/flash-foo '{device.devnode}' /srv/images
 
 HTTPVideoDriver
 ~~~~~~~~~~~~~~~
@@ -3913,17 +3973,6 @@ Arguments:
 Although the driver can be used from Python code by calling the ``stream()``
 method, it is currently mainly useful for the ``video`` subcommand of
 ``labgrid-client``.
-
-========== =========================================================
-Key        Description
-========== =========================================================
-``device`` The :any:`Resource` bound to the driver
-``file``   The :any:`ManagedFile` used to track the flashable script
-========== =========================================================
-
-Properties of these keys can be selected using the Python format string syntax,
-e.g. ``{device.devnode}`` to select the device node path of a
-:any:`USBFlashableDevice`.
 
 DediprogFlashDriver
 ~~~~~~~~~~~~~~~~~~~

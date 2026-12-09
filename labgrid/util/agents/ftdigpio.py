@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Agent for controlling FTDI data-bus GPIOs via bit-bang mode.
-"""
+"""Agent for controlling FTDI data-bus GPIOs via bit-bang mode."""
 
 from contextlib import contextmanager
 
@@ -80,7 +79,12 @@ class FTDIGPIO:
     def _read_gpio_byte(self):
         data = bytes(
             self._dev.ctrl_transfer(
-                IN_REQTYPE, SIO_READ_PINS, 0, self._index, 1, USB_TIMEOUT,
+                IN_REQTYPE,
+                SIO_READ_PINS,
+                0,
+                self._index,
+                1,
+                USB_TIMEOUT,
             ),
         )
         if not data:

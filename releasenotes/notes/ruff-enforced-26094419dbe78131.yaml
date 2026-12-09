@@ -1,0 +1,5 @@
+---
+other:
+  - |
+    More files were ruff formatted. ruff is now enforced for all new files
+    outside ``tests/``.

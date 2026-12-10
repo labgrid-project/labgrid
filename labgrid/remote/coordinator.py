@@ -1564,7 +1564,7 @@ def main():
         inspect = None
 
     cleanup = []
-    loop.set_debug(True)
+    loop.set_debug(args.debug)
     try:
         server_credentials = get_server_credentials(args)
         loop.run_until_complete(serve(args.listen, cleanup, server_credentials, debug=args.debug))

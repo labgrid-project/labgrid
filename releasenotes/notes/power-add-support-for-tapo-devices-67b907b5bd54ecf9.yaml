@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    Support for TP-Link Tapo devices has been added as a power backend
+    ``tapo``.

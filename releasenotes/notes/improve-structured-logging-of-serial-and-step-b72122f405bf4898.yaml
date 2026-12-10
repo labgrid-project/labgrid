@@ -1,0 +1,6 @@
+---
+features:
+  - |
+    Serial log records from the `SerialLoggingReporter` now contain the raw
+    data and the method, allowing reconstruction of the serial communication
+    from structured logs.

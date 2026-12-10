@@ -631,6 +631,7 @@ def test_acquire_failure_returns_reservation_to_waiting_and_cools_place():
 
         assert reservation.state is ReservationState.waiting
         assert reservation.allocations == {}
+        assert reservation.reason == "place test is cooling down after acquire failure"
         assert place.reservation is None
         assert place.acquired is None
         assert place.name in coordinator.reservation_place_cooldowns
@@ -676,6 +677,7 @@ def test_acquire_reserved_place_with_kick_returns_reservation_to_waiting():
 
         assert reservation.state is ReservationState.waiting
         assert reservation.allocations == {}
+        assert reservation.reason == "allocation was kicked by admin"
         assert place.reservation is None
         assert place.acquired == "admin"
         assert place.name not in coordinator.reservation_place_cooldowns

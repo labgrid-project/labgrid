@@ -486,6 +486,7 @@ class Reservation:
     allocations = attr.ib(default=attr.Factory(dict), validator=attr.validators.instance_of(dict))
     created = attr.ib(default=attr.Factory(time.time))
     timeout = attr.ib(default=attr.Factory(lambda: time.time() + 60))
+    reason = attr.ib(default="", validator=attr.validators.instance_of(str))
 
     def asdict(self):
         return {
@@ -496,6 +497,7 @@ class Reservation:
             "allocations": self.allocations,
             "created": self.created,
             "timeout": self.timeout,
+            "reason": self.reason,
         }
 
     def refresh(self, delta=60):
@@ -519,6 +521,8 @@ class Reservation:
             print(indent + "allocations:")
             for name, allocation in self.allocations.items():
                 print(indent + f"  {name}: {', '.join(allocation)}")
+        if self.reason:
+            print(indent + f"reason: {self.reason}")
         print(indent + f"created: {datetime.fromtimestamp(self.created)}")
         print(indent + f"timeout: {datetime.fromtimestamp(self.timeout)}")
 
@@ -539,6 +543,7 @@ class Reservation:
             res.allocations.update({"main": allocation[0]})
         res.created = self.created
         res.timeout = self.timeout
+        res.reason = self.reason
         return res
 
     @classmethod
@@ -558,6 +563,7 @@ class Reservation:
             allocations=allocations,
             created=pb2.created,
             timeout=pb2.timeout,
+            reason=pb2.reason,
         )
 
 

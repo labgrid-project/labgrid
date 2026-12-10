@@ -1,0 +1,12 @@
+---
+features:
+  - |
+    The coordinator has gained the unary RPCs ``GetPlace``, ``CreatePlace``,
+    ``SharePlace``, ``UnsharePlace`` and ``RefreshReservation``.
+  - |
+    ``labgrid-client`` has gained the ``unshare`` subcommand. ``allow`` has been
+    renamed to ``share``, ``allow`` remains as an alias.
+deprecations:
+  - |
+    The coordinator RPCs ``AddPlace``, ``AllowPlace`` and ``PollReservation``
+    are deprecated.

@@ -1,0 +1,6 @@
+---
+features:
+  - |
+    Tracebacks from local agents (``AgentWrapper`` without a host) now show
+    the real file name and source line of the agent module in
+    ``labgrid/util/agents/`` instead of ``<loaded name>``.

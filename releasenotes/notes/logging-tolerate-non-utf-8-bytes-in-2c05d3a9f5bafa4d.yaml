@@ -1,0 +1,4 @@
+---
+fixes:
+  - |
+    Serial logging no longer emits warnings for non-UTF-8 console data.

@@ -2357,7 +2357,7 @@ Arguments:
   - prompt (regex, default=""): U-Boot prompt to match
   - autoboot (regex, default="stop autoboot"): autoboot message to match
   - password (str): optional, U-Boot unlock password
-  - interrupt (str, default="\\n"): string to interrupt autoboot (use ``\\x03`` for CTRL-C)
+  - interrupt (str, default="\\n"): string to interrupt autoboot (use "\\x03" for CTRL-C, important: use double quotes around hex strings)
   - init_commands (tuple): optional, tuple of commands to execute after matching the
     prompt
   - password_prompt (str, default="enter Password:"): regex to match the U-Boot password prompt
@@ -2443,7 +2443,7 @@ Arguments:
   - prompt (regex, default=""): barebox prompt to match
   - autoboot (regex, default="stop autoboot"): autoboot message to match
   - interrupt (str, default="\\x04"): string to interrupt autoboot (use "\\x03" for CTRL-c
-    or "\\n" for a newline), the default
+    or "\\n" for a newline, important: use double quotes around hex strings). The default
     `CTRL-d <https://git.pengutronix.de/cgit/barebox/commit/?id=ae482477b60e1e308327658a899358746ff2f5b>`_
     ensures barebox behaves as closely as possible to uninterrupted boots
     (for barebox >=v2025.03.0)

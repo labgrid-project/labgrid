@@ -3,6 +3,8 @@ Release 26.0.2 (Unreleased)
 
 Bug fixes in 26.0.2
 ~~~~~~~~~~~~~~~~~~~
+- The ``dev`` extra now includes ``requests[socks]``, required by the netns
+  tests.
 - Fix ability to use the ``RawNetworkInterfaceDriver``'s network namespace
   with a non-remote ``NetworkInterfaces`` instance by updating
   ``RawNetworkInterfaceDriver`` to return a ``DefaultNetNamespace`` object

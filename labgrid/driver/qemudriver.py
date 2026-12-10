@@ -8,7 +8,6 @@ import socket
 import subprocess
 import re
 import tempfile
-import time
 
 import attr
 from pexpect import TIMEOUT
@@ -358,8 +357,6 @@ class QEMUDriver(ConsoleExpectMixin, Driver, PowerProtocol, ConsoleProtocol):
     def _read(self, size=1, timeout=10, max_size=None):
         ready, _, _ = select.select([self._clientsocket], [], [], timeout)
         if ready:
-            # Collect some more data
-            time.sleep(0.01)
             # Always read a page, regardless of size
             size = 4096
             size = min(max_size, size) if max_size else size

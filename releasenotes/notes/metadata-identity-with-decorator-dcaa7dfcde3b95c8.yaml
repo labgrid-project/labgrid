@@ -1,0 +1,10 @@
+---
+features:
+  - |
+    Clients and exporters now identify themselves to the coordinator via gRPC
+    metadata, so place and reservation RPCs no longer require an established
+    ``ClientStream``.
+deprecations:
+  - |
+    Identifying clients and exporters via ``ClientStream`` startup messages is
+    deprecated.

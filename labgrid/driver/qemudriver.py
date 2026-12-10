@@ -7,7 +7,6 @@ import shutil
 import socket
 import subprocess
 import re
-import tempfile
 import time
 
 import attr
@@ -107,7 +106,6 @@ class QEMUDriver(ConsoleExpectMixin, Driver, PowerProtocol, ConsoleProtocol):
         self.txdelay = None
         self.txchunk = None
         self._child = None
-        self._tempdir = None
         self._socket = None
         self._clientsocket = None
         self._forwarded_ports = {}
@@ -289,9 +287,6 @@ class QEMUDriver(ConsoleExpectMixin, Driver, PowerProtocol, ConsoleProtocol):
         if self._socket:
             self._socket.close()
             self._socket = None
-        if self._tempdir:
-            shutil.rmtree(self._tempdir)
-            self._tempdir = None
 
     @Driver.check_active
     @step()

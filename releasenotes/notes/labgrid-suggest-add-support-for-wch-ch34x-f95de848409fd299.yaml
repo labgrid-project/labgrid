@@ -1,0 +1,4 @@
+---
+features:
+  - |
+    ``labgrid-suggest`` now supports WCH CH34x serial adapters.

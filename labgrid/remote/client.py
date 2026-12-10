@@ -812,7 +812,9 @@ class ClientSession:
         if not self.args.allow_unmatched:
             self.check_matches(place)
 
-        request = labgrid_coordinator_pb2.AcquirePlaceRequest(placename=place.name)
+        request = labgrid_coordinator_pb2.AcquirePlaceRequest(
+            placename=place.name, kick=getattr(self.args, "kick", False)
+        )
 
         try:
             await self.stub.AcquirePlace(request)
@@ -2228,6 +2230,9 @@ def get_parser(auto_doc_mode=False) -> "argparse.ArgumentParser | AutoProgramArg
     subparser = subparsers.add_parser("acquire", aliases=("lock",), help="acquire a place")
     subparser.add_argument(
         "--allow-unmatched", action="store_true", help="allow missing resources for matches when locking the place"
+    )
+    subparser.add_argument(
+        "-k", "--kick", action="store_true", help="acquire a place even if it is allocated to another reservation"
     )
     subparser.set_defaults(func=ClientSession.acquire)
 

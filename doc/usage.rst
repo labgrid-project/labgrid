@@ -78,8 +78,9 @@ As soon as any matching place becomes free, the reservation state will change
 from ``waiting`` to ``allocated``.
 Then, you can use the reservation id prefixed by ``+`` to refer to the
 allocated place for locking and usage.
-While a place is allocated for a reservation, only the owner of the reservation
-can lock that place.
+The reservation owner can lock the allocated place. Another user can lock it
+with ``labgrid-client -p PLACE acquire --kick`` while the place is still idle.
+The displaced reservation returns to ``waiting`` and can receive a new allocation.
 If acquiring the reserved place fails, the reservation is returned to
 ``waiting`` state and the failed place is ignored for 60 seconds before it can
 be allocated to a reservation again.

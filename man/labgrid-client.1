@@ -103,7 +103,7 @@ acquire a place
 .INDENT 3.5
 .sp
 .EX
-usage: labgrid\-client acquire|lock [\-\-allow\-unmatched]
+usage: labgrid\-client acquire|lock [\-\-allow\-unmatched] [\-k]
 .EE
 .UNINDENT
 .UNINDENT
@@ -111,6 +111,11 @@ usage: labgrid\-client acquire|lock [\-\-allow\-unmatched]
 .TP
 .B \-\-allow\-unmatched
 allow missing resources for matches when locking the place
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-k, \-\-kick
+acquire a place even if it is allocated to another reservation
 .UNINDENT
 .SS labgrid\-client adb
 .sp

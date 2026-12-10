@@ -381,10 +381,12 @@ class DeletePlaceMatchResponse(_message.Message):
     def __init__(self) -> None: ...
 
 class AcquirePlaceRequest(_message.Message):
-    __slots__ = ("placename",)
+    __slots__ = ("placename", "kick")
     PLACENAME_FIELD_NUMBER: _ClassVar[int]
+    KICK_FIELD_NUMBER: _ClassVar[int]
     placename: str
-    def __init__(self, placename: _Optional[str] = ...) -> None: ...
+    kick: bool
+    def __init__(self, placename: _Optional[str] = ..., kick: bool = ...) -> None: ...
 
 class AcquirePlaceResponse(_message.Message):
     __slots__ = ()

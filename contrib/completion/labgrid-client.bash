@@ -227,7 +227,7 @@ _labgrid_client_add_named_match()
 
 _labgrid_client_acquire()
 {
-    _labgrid_client_generic_subcommand "--allow-unmatched"
+    _labgrid_client_generic_subcommand "--allow-unmatched --kick"
 }
 
 _labgrid_client_lock()

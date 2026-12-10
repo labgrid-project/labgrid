@@ -1,0 +1,6 @@
+---
+features:
+  - |
+    The `RawNetworkInterfaceDriver` now logs executed commands and interface
+    statistics to ease debugging. ``labgrid-raw-interface`` has gained a
+    ``--dry-run`` option for this.

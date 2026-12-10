@@ -1,0 +1,6 @@
+---
+deprecations:
+  - |
+    Reservation tokens are now called reservation IDs. ``LG_TOKEN`` is
+    deprecated in favor of ``LG_RESERVATION``. ``labgrid-client reserve --shell``
+    exports both during the transition period.

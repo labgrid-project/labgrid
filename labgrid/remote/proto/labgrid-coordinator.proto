@@ -311,6 +311,7 @@ message DeletePlaceMatchResponse {
 
 message AcquirePlaceRequest {
   string placename = 1;
+  bool kick = 2;
 };
 
 message AcquirePlaceResponse {

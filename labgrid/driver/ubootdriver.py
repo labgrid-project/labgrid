@@ -71,32 +71,30 @@ class UBootDriver(CommandMixin, Driver, CommandProtocol, LinuxBootProtocol):
         """
         self._status = 0
 
-    def _run(self, cmd: str, *, timeout: int = 30, codec: str = "utf-8", decodeerrors: str = "strict"):  # pylint: disable=unused-argument,line-too-long
-        # TODO: use codec, decodeerrors
+    def _run(self, cmd: str, *, timeout: int = 30, codec: str = "utf-8", decodeerrors: str = "strict"):  # pylint: disable=line-too-long
         # TODO: Shell Escaping for the U-Boot Shell
+        assert self._status == 1, "U-Boot is not at the prompt"
+
         marker = gen_marker()
         cmp_command = f"""echo '{marker[:4]}''{marker[4:]}'; {cmd}; echo "$?"; echo '{marker[:4]}''{marker[4:]}';"""  # pylint: disable=line-too-long
-        if self._status == 1:
-            self.console.sendline(cmp_command)
-            _, before, _, _ = self.console.expect(self.prompt, timeout=timeout)
-            # Remove VT100 Codes and split by newline
-            data = re_vt100.sub(
-                '', before.decode('utf-8'), count=1000000
-            ).replace("\r", "").split("\n")
+        self.console.sendline(cmp_command)
+        _, before, _, _ = self.console.expect(self.prompt, timeout=timeout)
+        # Remove VT100 Codes and split by newline
+        data = re_vt100.sub(
+            '', before.decode(codec, decodeerrors), count=1000000
+        ).replace("\r", "").split("\n")
 
-            # Strip possible U-Boot timestamps from the line
-            if self.strip_timestamp:
-                data = [re_uboot_timestamp.sub('', line) for line in data]
+        # Strip possible U-Boot timestamps from the line
+        if self.strip_timestamp:
+            data = [re_uboot_timestamp.sub('', line) for line in data]
 
-            self.logger.debug("Received Data: %s", data)
-            # Remove first element, the invoked cmd
-            data = data[data.index(marker) + 1:]
-            data = data[:data.index(marker)]
-            exitcode = int(data[-1])
-            del data[-1]
-            return (data, [], exitcode)
-
-        return None
+        self.logger.debug("Received Data: %s", data)
+        # Remove first element, the invoked cmd
+        data = data[data.index(marker) + 1:]
+        data = data[:data.index(marker)]
+        exitcode = int(data[-1])
+        del data[-1]
+        return (data, [], exitcode)
 
     @Driver.check_active
     @step(args=['cmd'], result=True)
@@ -109,7 +107,7 @@ class UBootDriver(CommandMixin, Driver, CommandProtocol, LinuxBootProtocol):
             timeout (int): optional, how long to wait for completion
 
         Returns:
-            Tuple[List[str],List[str], int]: if successful, None otherwise
+            Tuple[List[str],List[str], int]: stdout, stderr and exit code
         """
         return self._run(cmd, timeout=timeout)
 
@@ -162,7 +160,7 @@ class UBootDriver(CommandMixin, Driver, CommandProtocol, LinuxBootProtocol):
         last_before = None
 
         expectations = [self.prompt, self.autoboot, self.password_prompt, TIMEOUT]
-        while True:
+        while not timeout.expired:
             index, before, _, _ = self.console.expect(
                 expectations,
                 timeout=2
@@ -187,12 +185,11 @@ class UBootDriver(CommandMixin, Driver, CommandProtocol, LinuxBootProtocol):
                     # newline to check the state
                     self.console.sendline("")
 
-                if timeout.expired:
-                    raise TIMEOUT(
-                        f"Timeout of {self.login_timeout} seconds exceeded during waiting for login"
-                    )
-
             last_before = before
+        else:
+            raise TIMEOUT(
+                f"Timeout of {self.login_timeout} seconds exceeded during waiting for login"
+            )
 
         if self.prompt:
             self._check_prompt()

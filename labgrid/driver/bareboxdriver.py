@@ -65,7 +65,7 @@ class BareboxDriver(CommandMixin, Driver, CommandProtocol, LinuxBootProtocol):
     def run(self, cmd: str, *, timeout: int = 30):
         return self._run(cmd, timeout=timeout)
 
-    def _run(self, cmd: str, *, timeout: int = 30, adjust_log_level: bool = True, codec: str = "utf-8", decodeerrors: str = "strict"):  # pylint: disable=unused-argument,line-too-long
+    def _run(self, cmd: str, *, timeout: int = 30, adjust_log_level: bool = True, codec: str = "utf-8", decodeerrors: str = "strict"):  # pylint: disable=line-too-long
         """
         Runs the specified command on the shell and returns the output.
 
@@ -74,9 +74,10 @@ class BareboxDriver(CommandMixin, Driver, CommandProtocol, LinuxBootProtocol):
             timeout (int): optional, timeout in seconds
 
         Returns:
-            Tuple[List[str],List[str], int]: if successful, None otherwise
+            Tuple[List[str],List[str], int]: stdout, stderr and exit code
         """
-        # FIXME: use codec, decodeerrors
+        assert self._status == 1, "barebox is not at the prompt"
+
         marker = gen_marker()
         # hide marker from expect
         hidden_marker = f'"{marker[:4]}""{marker[4:]}"'
@@ -88,19 +89,16 @@ class BareboxDriver(CommandMixin, Driver, CommandProtocol, LinuxBootProtocol):
         if self.saved_log_level and adjust_log_level:
             cmp_command += ' global.loglevel=0;'
 
-        if self._status == 1:
-            self.console.sendline(cmp_command)
-            _, _, match, _ = self.console.expect(
-                rf'{marker}(.*){marker}\s+(\d+)\s+.*{self.prompt}',
-                timeout=timeout)
-            # Remove VT100 Codes and split by newline
-            data = re_vt100.sub('', match.group(1).decode('utf-8')).split('\r\n')[1:-1]
-            self.logger.debug("Received Data: %s", data)
-            # Get exit code
-            exitcode = int(match.group(2))
-            return (data, [], exitcode)
-
-        return None
+        self.console.sendline(cmp_command)
+        _, _, match, _ = self.console.expect(
+            rf'{marker}(.*){marker}\s+(\d+)\s+.*{self.prompt}',
+            timeout=timeout)
+        # Remove VT100 Codes and split by newline
+        data = re_vt100.sub('', match.group(1).decode(codec, decodeerrors)).split('\r\n')[1:-1]
+        self.logger.debug("Received Data: %s", data)
+        # Get exit code
+        exitcode = int(match.group(2))
+        return (data, [], exitcode)
 
     @Driver.check_active
     @step()
@@ -152,7 +150,7 @@ class BareboxDriver(CommandMixin, Driver, CommandProtocol, LinuxBootProtocol):
         password_entered = False
 
         expectations = [self.prompt, self.autoboot, "Password: ", TIMEOUT]
-        while True:
+        while not timeout.expired:
             index, before, _, _ = self.console.expect(
                 expectations,
                 timeout=2
@@ -186,12 +184,11 @@ class BareboxDriver(CommandMixin, Driver, CommandProtocol, LinuxBootProtocol):
                     # newline to check the state
                     self.console.sendline("")
 
-                if timeout.expired:
-                    raise TIMEOUT(
-                        f"Timeout of {self.login_timeout} seconds exceeded during waiting for login"
-                    )
-
             last_before = before
+        else:
+            raise TIMEOUT(
+                f"Timeout of {self.login_timeout} seconds exceeded during waiting for login"
+            )
 
         self._check_prompt()
 

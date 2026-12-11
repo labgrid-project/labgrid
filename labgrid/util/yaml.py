@@ -9,12 +9,17 @@ from string import Template
 
 import yaml
 
+try:
+    from yaml import CSafeDumper as SafeDumper
+except ImportError:
+    from yaml import SafeDumper
+
 
 class Loader(yaml.SafeLoader):
     pass
 
 
-class Dumper(yaml.SafeDumper):
+class Dumper(SafeDumper):
     pass
 
 

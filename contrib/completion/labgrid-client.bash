@@ -277,7 +277,17 @@ _labgrid_client_release_from()
     esac
 }
 
+_labgrid_client_share()
+{
+    _labgrid_client_release_from
+}
+
 _labgrid_client_allow()
+{
+    _labgrid_client_share
+}
+
+_labgrid_client_unshare()
 {
     _labgrid_client_release_from
 }
@@ -959,7 +969,8 @@ _labgrid_client()
                                release \
                                unlock \
                                release-from \
-                               allow \
+                               share \
+                               unshare \
                                env \
                                power \
                                io \

@@ -681,6 +681,7 @@ Code
 ~~~~
 
 - Follow the :pep:`8` style.
+- Format new and modified files with ``ruff format``, the CI checks this.
 - Use attr.ib attributes for public attributes of your drivers and resources.
 - Use `isort <https://pypi.python.org/pypi/isort>`_ to sort the import
   statements.

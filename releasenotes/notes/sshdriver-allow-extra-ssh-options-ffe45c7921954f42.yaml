@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    The `SSHDriver` has gained an ``extra_options`` argument to pass additional
+    options to SSH, e.g. for host key algorithms.

@@ -1,0 +1,4 @@
+---
+upgrade:
+  - |
+    SNMP support now uses pysnmp's asyncio API.

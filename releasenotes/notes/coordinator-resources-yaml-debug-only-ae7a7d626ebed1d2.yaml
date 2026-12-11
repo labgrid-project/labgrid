@@ -1,0 +1,6 @@
+---
+upgrade:
+  - |
+    ``labgrid-coordinator`` now saves ``resources.yaml`` only with
+    ``-d``/``--debug``. Note the performance overhead mentioned in its man page
+    when enabling that.

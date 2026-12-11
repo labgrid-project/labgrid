@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    Driver activation for `RemotePlace` targets now syncs with the coordinator
+    instead of sleeping hundreds of ms.

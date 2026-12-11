@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    Exporter startup and udev event matching have been sped up considerably for
+    large numbers of udev resources.

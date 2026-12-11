@@ -28,6 +28,9 @@ Bug fixes in 26.0.2
   which could fail with ``RTNETLINK answers: File exists``. The temporary
   interface in the root namespace is now named ``lgmvtap<pid>`` instead of
   the first free ``macvtap<N>``.
+- The exporter now stops on SIGTERM and SIGINT during startup. Previously,
+  signals received during that phase were ignored. That also lead to flaky test
+  results.
 
 Release 26.0.1 (Released Oct 14, 2026)
 --------------------------------------

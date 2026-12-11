@@ -1,3 +1,34 @@
+Release 26.0.2 (Unreleased)
+---------------------------
+
+Bug fixes in 26.0.2
+~~~~~~~~~~~~~~~~~~~
+- The ``dev`` extra now includes ``requests[socks]``, required by the netns
+  tests.
+- Fix ability to use the ``RawNetworkInterfaceDriver``'s network namespace
+  with a non-remote ``NetworkInterfaces`` instance by updating
+  ``RawNetworkInterfaceDriver`` to return a ``DefaultNetNamespace`` object
+  in such cases.
+- Fix a bug where labgrid-tap-fwd would not exit when the pipe closed while a
+  frame was still pending.
+- A bug was fixed where labgrid could raise a ``NoSupplierFoundError``
+  which complained about multiple available suppliers if a driver can
+  bind both to the class of a resource and its parent class. An example
+  for this was the ``NetworkInterfaceDriver`` together with the
+  ``USBNetworkInterface`` which is inherited from ``NetworkInterface``.
+- The exporter now exits with status code 100 instead of 0 if its connection
+  to the coordinator fails.
+- The ``TasmotaPowerDriver`` now correctly uses the MQTT authentication
+  configured in its resource.
+- IMXUSBLoader now recognizes i.MX23, i.MX35, i.MX50, i.MX51 and i.MX53.
+- The netns socks proxy no longer writes stray characters to stdout causing
+  OSErrors.
+- ``labgrid-raw-interface`` no longer races when multiple macvtap interfaces
+  are created at the same time (e.g. by test suites running in parallel),
+  which could fail with ``RTNETLINK answers: File exists``. The temporary
+  interface in the root namespace is now named ``lgmvtap<pid>`` instead of
+  the first free ``macvtap<N>``.
+
 Release 26.0.1 (Released Oct 14, 2026)
 --------------------------------------
 

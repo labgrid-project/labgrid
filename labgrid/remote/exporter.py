@@ -3,6 +3,7 @@ them available to other clients on the same coordinator"""
 
 import argparse
 import asyncio
+import contextlib
 import logging
 import sys
 import os
@@ -1176,10 +1177,6 @@ class Exporter:
             except Exception:  # pylint: disable=broad-except
                 traceback.print_exc(file=sys.stderr)
 
-    async def stop(self):
-        if self.poll_task is not None:
-            self.poll_task.cancel()
-
     async def add_resource(self, group_name, resource_name, cls, params):
         """Add a resource to the exporter and update status on the coordinator"""
         print(f"add resource {group_name}/{resource_name}: {cls}/{params}")
@@ -1222,14 +1219,13 @@ async def amain(config) -> bool:
     if inspect:
         inspect.exporter = exporter
 
-    def _stop():
-        asyncio.ensure_future(exporter.stop())
-
+    task = asyncio.current_task()
     loop = asyncio.get_event_loop()
-    loop.add_signal_handler(signal.SIGINT, _stop)
-    loop.add_signal_handler(signal.SIGTERM, _stop)
+    loop.add_signal_handler(signal.SIGINT, task.cancel)
+    loop.add_signal_handler(signal.SIGTERM, task.cancel)
 
-    await exporter.run()
+    with contextlib.suppress(asyncio.CancelledError):
+        await exporter.run()
 
 
 def main():

@@ -1,0 +1,6 @@
+---
+fixes:
+  - |
+    The exporter now stops on SIGTERM and SIGINT during startup. Previously,
+    signals received during that phase were ignored. That also lead to flaky
+    test results.

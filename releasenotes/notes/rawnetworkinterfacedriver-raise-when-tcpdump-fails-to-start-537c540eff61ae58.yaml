@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    The `RawNetworkInterfaceDriver` now raises a proper error if ``tcpdump``
+    fails to start listening.

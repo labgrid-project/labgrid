@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    The new `OpenFPGALoaderDriver` allows bootstrapping FPGAs via
+    openFPGALoader.

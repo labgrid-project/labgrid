@@ -1,0 +1,12 @@
+---
+features:
+  - |
+    A new `PortForwardProtocol` has been added and is implemented by the
+    `SSHDriver` and the `ADBDriver`. ``labgrid-client forward`` now uses a
+    configured `PortForwardProtocol` driver, allowing port forwarding to ADB
+    devices.
+deprecations:
+  - |
+    The `SSHDriver`'s ``forward_local_port()`` and ``forward_remote_port()`` are
+    deprecated. Use the `PortForwardProtocol` methods ``local_forward()`` and
+    ``remote_forward()`` instead.

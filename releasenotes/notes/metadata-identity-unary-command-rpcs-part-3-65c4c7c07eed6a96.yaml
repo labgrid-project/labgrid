@@ -1,0 +1,8 @@
+---
+features:
+  - |
+    The coordinator has gained the unary RPCs ``ListPlaces``,
+    ``ListResources``, ``ListPlaceResources`` and ``ListReservations``.
+deprecations:
+  - |
+    The coordinator RPCs ``GetPlaces`` and ``GetReservations`` are deprecated.

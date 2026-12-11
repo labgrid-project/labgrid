@@ -1,0 +1,5 @@
+---
+fixes:
+  - |
+    The `QEMUDriver` now supports machine-specific options in ``machine``
+    (e.g. ``virt,secure=on``) in combination with a ``disk``.

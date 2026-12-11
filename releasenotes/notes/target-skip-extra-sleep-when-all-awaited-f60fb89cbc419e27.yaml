@@ -1,0 +1,5 @@
+---
+fixes:
+  - |
+    ``Target.await_resources()`` no longer sleeps once more after all resources
+    reached the requested state.

@@ -1,0 +1,4 @@
+---
+upgrade:
+  - |
+    The ``snmp`` extra now requires ``pysnmp>=7.1.20``.

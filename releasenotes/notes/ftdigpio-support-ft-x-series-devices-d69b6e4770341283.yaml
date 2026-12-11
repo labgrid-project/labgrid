@@ -1,0 +1,4 @@
+---
+features:
+  - |
+    The ``FTDIGPIO`` resource now supports FT-X series devices.

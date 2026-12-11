@@ -1,0 +1,6 @@
+---
+features:
+  - |
+    Exporter acquire and release failures are now reported to the client with
+    their underlying reason. Resources whose release failed stay acquired, so
+    the release can be retried.

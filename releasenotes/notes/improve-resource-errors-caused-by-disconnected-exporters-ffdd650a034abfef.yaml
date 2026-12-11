@@ -1,0 +1,5 @@
+---
+fixes:
+  - |
+    Resources of disconnected exporters now cause a proper ``ServerError`` instead of a
+    ``KeyError`` on client side.

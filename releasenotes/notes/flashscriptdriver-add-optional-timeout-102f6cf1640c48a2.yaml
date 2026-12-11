@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    The `FlashScriptDriver`'s ``flash()`` has gained an optional ``timeout``
+    argument.

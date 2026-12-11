@@ -1,0 +1,8 @@
+---
+upgrade:
+  - |
+    The `OpenOCDDriver` now disables OpenOCD's GDB, telnet and TCL servers to
+    allow concurrent bootstrapping of multiple devices on an exporter. Setups
+    needing them can re-enable them with ``gdb_port``, ``telnet_port`` or
+    ``tcl_port`` in an OpenOCD config file or in ``load_commands`` before
+    passing ``init``.

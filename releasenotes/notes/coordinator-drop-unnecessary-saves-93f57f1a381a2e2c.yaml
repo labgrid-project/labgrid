@@ -1,0 +1,6 @@
+---
+features:
+  - |
+    The coordinator no longer rewrites ``places.yaml`` after every resource
+    update received from an exporter, leading to no changes. This delayed
+    client communication in bigger deployments.

@@ -276,7 +276,9 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
             except Exception:  # pylint: disable=broad-except
                 traceback.print_exc()
 
-    def save_later(self):
+    def save_later(self, *, resources=False):
+        if resources and not self.debug:
+            return
         logging.debug("Setting Save-later")
         self.save_scheduled = True
 
@@ -407,6 +409,7 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
         print(place)
         place.matches.append(ResourceMatch(exporter="*", group=name, cls="*"))
         self.places[name] = place
+        self.save_later()
 
     def get_exporter_by_name(self, name):
         for exporter in self.exporters.values():
@@ -518,7 +521,7 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
                         if action is Action.ADD:
                             async with self.lock:
                                 self._add_default_place(in_msg.resource.path.group_name)
-                        self.save_later()
+                        self.save_later(resources=True)
                     else:
                         logging.warning("received unknown kind %s from exporter %s (version %s)", kind, name, version)
 

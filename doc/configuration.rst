@@ -5029,8 +5029,9 @@ drop_ins
    the YAML formatting.
 
 hostname
-  The hostname of the exporter host. Can be used to e.g. construct URLs to the
-  current host (``http://{{ hostname }}/``).
+  The hostname the exporter publishes for accessing resources, as set with the
+  :code:`--hostname` and :code:`--fqdn` command line options. Can be used to
+  e.g. construct URLs to the current host (``http://{{ hostname }}/``).
 
 isolated
   ``True`` or ``False``, depending on the :code:`--isolated` command line option.

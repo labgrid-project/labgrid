@@ -32,7 +32,7 @@ OPTIONS
 --cacert
     path to CA certificate or CA bundle for verifying the coordinator (in PEM format)
 -i, --isolated
-    enable isolated mode (always request SSH forwards)
+    enable isolated mode (always request SSH forwards, implies --fqdn)
 -n, --name
     the public name of the exporter
 --hostname
@@ -54,6 +54,9 @@ Isolated mode is useful when resources (such as NetworkSerialPorts) are not
 directly accessible from the clients.
 The client will then use SSH to create a port forward to the resource when
 needed.
+The published hostname, given with --hostname or otherwise the fully qualified
+domain name, is used as the SSH host for the port forwards as well as for file
+transfers and remote agents, so clients only need to reach this one name.
 
 -n / --name
 ~~~~~~~~~~~

@@ -31,6 +31,9 @@ Bug fixes in 26.0.2
 - The exporter now stops on SIGTERM and SIGINT during startup. Previously,
   signals received during that phase were ignored. That also lead to flaky test
   results.
+- Added the ``RemoteUSBHub`` resource, which exported ``USBHub`` resources
+  are announced as. Previously, clients failed with ``unknown resource class
+  RemoteUSBHub`` when using a ``RemotePlace`` containing a ``USBHub``.
 
 Release 26.0.1 (Released Oct 14, 2026)
 --------------------------------------

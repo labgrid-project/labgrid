@@ -999,7 +999,8 @@ _labgrid_client()
                                reservations \
                                version \
                                export \
-                               adb"
+                               adb \
+                               edit"
             COMPREPLY=( $(compgen -W "$subcommands" -- "$cur") )
             return
             ;;

@@ -870,7 +870,7 @@ class ADBExport(ResourceExport):
     def __attrs_post_init__(self):
         super().__attrs_post_init__()
         local_cls_name = self.cls
-        self.data["cls"] = f"Network{local_cls_name}"
+        self.data["cls"] = f"Remote{local_cls_name}"
         from ..resource import adb
 
         local_cls = getattr(adb, local_cls_name)

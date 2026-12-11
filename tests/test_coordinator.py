@@ -631,6 +631,7 @@ def test_acquire_failure_returns_reservation_to_waiting_and_cools_place():
 
         assert reservation.state is ReservationState.waiting
         assert reservation.allocations == {}
+        assert reservation.reason == "place test is cooling down after acquire failure"
         assert place.reservation is None
         assert place.acquired is None
         assert place.name in coordinator.reservation_place_cooldowns
@@ -641,6 +642,69 @@ def test_acquire_failure_returns_reservation_to_waiting_and_cools_place():
         assert reservation.state is ReservationState.waiting
         assert reservation.allocations == {}
         assert place.reservation is None
+
+    asyncio.run(run_test())
+
+
+def test_acquire_reserved_place_by_different_user_requires_kick():
+    async def run_test():
+        coordinator, reservation, place = make_coordinator_with_reserved_place()
+        coordinator.clients["test-peer"].name = "admin"
+
+        with pytest.raises(ReservationAcquireAbortError, match="was not reserved for admin"):
+            await coordinator.AcquirePlace(
+                labgrid_coordinator_pb2.AcquirePlaceRequest(placename=place.name),
+                ReservationAcquireContext(),
+            )
+
+        assert reservation.state is ReservationState.allocated
+        assert reservation.allocations == {"main": ["test"]}
+        assert place.reservation == reservation.id
+        assert place.acquired is None
+
+    asyncio.run(run_test())
+
+
+def test_acquire_reserved_place_with_kick_returns_reservation_to_waiting():
+    async def run_test():
+        coordinator, reservation, place = make_coordinator_with_reserved_place()
+        coordinator.clients["test-peer"].name = "admin"
+
+        await coordinator.AcquirePlace(
+            labgrid_coordinator_pb2.AcquirePlaceRequest(placename=place.name, kick=True),
+            ReservationAcquireContext(),
+        )
+
+        assert reservation.state is ReservationState.waiting
+        assert reservation.allocations == {}
+        assert reservation.reason == "allocation was kicked by admin"
+        assert place.reservation is None
+        assert place.acquired == "admin"
+        assert place.name not in coordinator.reservation_place_cooldowns
+
+    asyncio.run(run_test())
+
+
+def test_acquire_reserved_place_with_kick_failure_cools_place():
+    async def fail_acquire(_place, _resources):
+        raise CoordinatorError("acquire failed")
+
+    async def run_test():
+        coordinator, reservation, place = make_coordinator_with_reserved_place()
+        coordinator.clients["test-peer"].name = "admin"
+        coordinator._acquire_resources = fail_acquire
+
+        with pytest.raises(ReservationAcquireAbortError, match="Failed to acquire resources"):
+            await coordinator.AcquirePlace(
+                labgrid_coordinator_pb2.AcquirePlaceRequest(placename=place.name, kick=True),
+                ReservationAcquireContext(),
+            )
+
+        assert reservation.state is ReservationState.waiting
+        assert reservation.allocations == {}
+        assert place.reservation is None
+        assert place.acquired is None
+        assert place.name in coordinator.reservation_place_cooldowns
 
     asyncio.run(run_test())
 

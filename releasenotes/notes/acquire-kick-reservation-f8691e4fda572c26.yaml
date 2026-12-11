@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    ``labgrid-client acquire --kick`` can lock an idle place allocated to another
+    user's reservation. The displaced reservation returns to the waiting queue.

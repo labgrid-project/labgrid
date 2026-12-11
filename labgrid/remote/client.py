@@ -551,6 +551,22 @@ class ClientSession:
             raise UserError(f"pattern {pattern} matches multiple places ({', '.join(places)})")
         return self.places[places[0]]
 
+    async def get_unallocated_reservation_message(self, reservation_id):
+        request = labgrid_coordinator_pb2.PollReservationRequest(token=reservation_id)
+        try:
+            response = await self.stub.PollReservation(request)
+        except grpc.aio.AioRpcError as e:
+            raise ServerError(e.details())
+
+        reservation = Reservation.from_pb2(response.reservation)
+        message = f"reservation id {reservation_id} is not allocated to a place"
+        if reservation.reason:
+            message += f": {reservation.reason}"
+        else:
+            message += f" (state: {reservation.state.name})"
+        message += f"; wait for a new allocation before using +{reservation_id}"
+        return message
+
     def get_place_names_from_env(self):
         """Returns a list of RemotePlace names found in the environment config."""
         places = []
@@ -794,7 +810,14 @@ class ClientSession:
 
     async def _acquire_place(self, place):
         """Acquire a place, marking it unavailable for other clients"""
-        place = self.get_place(place)
+        try:
+            place = self.get_place(place)
+        except UserError:
+            if place and place.startswith("+"):
+                reservation_id = place[1:] or _get_reservation_id_from_env()
+                if reservation_id:
+                    raise UserError(await self.get_unallocated_reservation_message(reservation_id)) from None
+            raise
         if place.acquired:
             host, user = place.acquired.split("/")
             sharehelp = f"'labgrid-client -p {place.name} share {self.gethostname()}/{self.getuser()}' on {host}."
@@ -812,7 +835,9 @@ class ClientSession:
         if not self.args.allow_unmatched:
             self.check_matches(place)
 
-        request = labgrid_coordinator_pb2.AcquirePlaceRequest(placename=place.name)
+        request = labgrid_coordinator_pb2.AcquirePlaceRequest(
+            placename=place.name, kick=getattr(self.args, "kick", False)
+        )
 
         try:
             await self.stub.AcquirePlace(request)
@@ -2228,6 +2253,9 @@ def get_parser(auto_doc_mode=False) -> "argparse.ArgumentParser | AutoProgramArg
     subparser = subparsers.add_parser("acquire", aliases=("lock",), help="acquire a place")
     subparser.add_argument(
         "--allow-unmatched", action="store_true", help="allow missing resources for matches when locking the place"
+    )
+    subparser.add_argument(
+        "-k", "--kick", action="store_true", help="acquire a place even if it is allocated to another reservation"
     )
     subparser.set_defaults(func=ClientSession.acquire)
 

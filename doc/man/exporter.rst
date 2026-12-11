@@ -85,12 +85,31 @@ for more information.
 
 ENVIRONMENT VARIABLES
 ---------------------
-The following environment variable can be used to configure labgrid-exporter.
+The following environment variables can be used to configure labgrid-exporter.
 
 LG_COORDINATOR
 ~~~~~~~~~~~~~~
 This variable can be used to set the default coordinator in the format
 ``HOST[:PORT]`` (instead of using the ``-x`` option).
+
+LG_GRPC_KEEPALIVE_TIME_MS
+~~~~~~~~~~~~~~~~~~~~~~~~~
+Set the interval in milliseconds after which a gRPC keepalive ping is sent to
+the coordinator. This must not be less than the coordinator's
+``LG_GRPC_MIN_PING_INTERVAL_MS`` (default 5000 ms), otherwise the coordinator
+disconnects the exporter. If unspecified, defaults to 7500 ms.
+
+LG_GRPC_KEEPALIVE_TIMEOUT_MS
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Set the time in milliseconds to wait for evidence that the connection is still alive
+before the connection to the coordinator is considered broken. If unspecified,
+defaults to 10000 ms.
+
+LG_GRPC_PING_TIMEOUT_MS
+~~~~~~~~~~~~~~~~~~~~~~~
+Set the time in milliseconds to wait for the acknowledgement of any HTTP/2 ping
+(including keepalive pings) before the connection is considered broken. If
+unspecified, defaults to 10000 ms.
 
 EXAMPLES
 --------

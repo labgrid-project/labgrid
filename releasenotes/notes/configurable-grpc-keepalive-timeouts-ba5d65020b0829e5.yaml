@@ -1,0 +1,10 @@
+---
+features:
+  - |
+    The gRPC keepalive and ping timeouts used by the client, exporter and
+    coordinator can now be overridden with the ``LG_GRPC_KEEPALIVE_TIME_MS``,
+    ``LG_GRPC_KEEPALIVE_TIMEOUT_MS`` and ``LG_GRPC_PING_TIMEOUT_MS``
+    environment variables, and the coordinator's minimum accepted ping
+    interval with ``LG_GRPC_MIN_PING_INTERVAL_MS``. This allows connections
+    over lossy networks more time to recover before they are dropped. If
+    unset, the existing defaults are used.

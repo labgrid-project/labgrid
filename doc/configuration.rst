@@ -786,7 +786,7 @@ The example describes a remote SSH connection to the computer
 ``example.computer`` with the username ``root``.
 If ``username`` is omitted, labgrid will let SSH resolve the username through
 the local SSH configuration or the default SSH user selection.
-Set the optional password password property to make SSH login with a password
+Set the optional password property to make SSH login with a password
 instead of the key file.
 
 When used with ``labgrid-exporter``, the address can contain a device scope

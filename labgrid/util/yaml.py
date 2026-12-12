@@ -9,12 +9,17 @@ from string import Template
 
 import yaml
 
+try:
+    from yaml import CSafeLoader as SafeLoader, CSafeDumper as SafeDumper
+except ImportError:
+    from yaml import SafeLoader, SafeDumper
 
-class Loader(yaml.SafeLoader):
+
+class Loader(SafeLoader):
     pass
 
 
-class Dumper(yaml.SafeDumper):
+class Dumper(SafeDumper):
     pass
 
 
@@ -24,7 +29,8 @@ def _check_duplicate_dict_keys(loader, node):
         key = loader.construct_scalar(key_node)
         if key in seen_keys:
             warnings.warn(
-                f"{loader.name}: previous entry with duplicate YAML dictionary key '{key}' overwritten", UserWarning
+                f"{key_node.start_mark.name}: previous entry with duplicate YAML dictionary key '{key}' overwritten",
+                UserWarning,
             )
         seen_keys.append(key)
 

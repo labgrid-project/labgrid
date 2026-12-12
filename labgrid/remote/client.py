@@ -2112,7 +2112,7 @@ def get_parser(auto_doc_mode=False) -> "argparse.ArgumentParser | AutoProgramArg
         "--tls",
         action="store_true",
         default=os.environ.get("LG_COORDINATOR_TLS", "").strip().lower() in {"1", "true"},
-        help="enable TLS gRPC channel",
+        help="enable TLS gRPC channel (default: enabled if env variable LG_COORDINATOR_TLS is 'true' or '1')",
     )
     parser.add_argument(
         "--cacert",

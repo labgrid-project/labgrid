@@ -874,7 +874,7 @@ The test can be marked as ``xfail`` for that feature:
 
    import pytest
 
-   @pytest.mark.lg_feature("camera"])
+   @pytest.mark.lg_feature("camera")
    @pytest.mark.lg_xfail_feature(
        "special-camera-3000",
        reason="known bug xy on special-camera-3000",

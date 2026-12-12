@@ -1611,6 +1611,11 @@ Arguments:
 Used by:
   - none
 
+RemoteUSBHub
+~~~~~~~~~~~~
+A :any:`RemoteUSBHub` resource describes a `USBHub`_ resource available on a
+remote computer.
+
 ADB
 ~~~
 

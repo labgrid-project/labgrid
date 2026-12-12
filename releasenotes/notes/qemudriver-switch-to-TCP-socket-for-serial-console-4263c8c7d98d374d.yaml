@@ -1,0 +1,6 @@
+---
+features:
+  - |
+    The qemudriver now uses a TCP socket for the serial console instead of a unix
+    socket. This should not be user-visible, but should make the qemudriver more
+    reliable, by avoiding the small buffer size of unix sockets.

@@ -541,7 +541,8 @@ Command-Line Options
 The pytest plugin also supports the verbosity argument of pytest:
 
 - ``-vv``: activates the step reporting feature, showing function parameters and/or results
-- ``-vvv``: activates debug logging
+- ``-vvv``: additionally shows console output (``CONSOLE`` log level)
+- ``-vvvv``: activates debug logging
 
 This allows debugging during the writing of tests and inspection during test runs.
 

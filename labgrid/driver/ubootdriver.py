@@ -52,7 +52,7 @@ class UBootDriver(CommandMixin, Driver, CommandProtocol, LinuxBootProtocol):
         super().__attrs_post_init__()
         self._status = 0
 
-        if self.boot_expression:
+        if self.boot_expression and type(self) is UBootDriver:
             import warnings
             warnings.warn("boot_expression is deprecated and will be ignored", DeprecationWarning)
 

@@ -45,6 +45,8 @@ Bug fixes in 26.0.2
   first 2 s timeout instead of the second.
 - Deactivating the ``SSHDriver`` no longer blocks for up to 60 s if the target
   stopped responding in the meantime.
+- The ``TasmotaPowerDriver`` now actually waits for an MQTT publish to
+  complete.
 
 Release 26.0.1 (Released Oct 14, 2026)
 --------------------------------------

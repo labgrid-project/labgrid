@@ -47,6 +47,9 @@ Bug fixes in 26.0.2
   stopped responding in the meantime.
 - The ``TasmotaPowerDriver`` now actually waits for an MQTT publish to
   complete.
+- ``packaging`` is now declared as a dependency of the ``kasa`` extra. The tapo
+  power backend imports it, but it was previously only present transitively via
+  ``pytest``.
 
 Release 26.0.1 (Released Oct 14, 2026)
 --------------------------------------

@@ -5,6 +5,7 @@ import attr
 from .common import Driver
 from ..factory import target_factory
 from ..exceptions import InvalidConfigError
+from ..resource.remote import NetworkUSBTMC
 from ..util.agentwrapper import AgentWrapper, b2s, s2b
 
 
@@ -19,14 +20,16 @@ class USBTMCDriver(Driver):
         super().__attrs_post_init__()
         self.wrapper = None
         self.backend = None
+        self.index = None
 
+    def on_activate(self):
+        assert self.wrapper is None
         assert self.tmc.path.startswith("/dev/usbtmc")
         self.index = int(self.tmc.path[11:], 10)
         assert self.tmc.path == "/dev/usbtmc" + str(self.index)
 
-    def on_activate(self):
-        assert self.wrapper is None
-        self.wrapper = AgentWrapper(self.tmc.host)
+        host = self.tmc.host if isinstance(self.tmc, NetworkUSBTMC) else None
+        self.wrapper = AgentWrapper(host)
 
         match = (self.tmc.vendor_id, self.tmc.model_id)
         if match == (0x0957, 0x1798):

@@ -38,6 +38,9 @@ Bug fixes in 26.0.2
   Previously, creating the driver failed if the device was not present yet and
   activating it always failed, because the AgentWrapper assumed a remote
   resource.
+- The ``RawNetworkInterfaceDriver`` state retrieval (used by default on
+  activation with ``manage_interface=True``) was fixed for local
+  ``NetworkInterface`` and ``USBNetworkInterface`` resources.
 
 Release 26.0.1 (Released Oct 14, 2026)
 --------------------------------------

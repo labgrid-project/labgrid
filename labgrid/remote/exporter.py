@@ -1218,6 +1218,7 @@ async def amain(config) -> bool:
 
     if inspect:
         inspect.exporter = exporter
+        inspect.loop = asyncio.get_running_loop()
 
     task = asyncio.current_task()
     loop = asyncio.get_event_loop()
@@ -1293,15 +1294,11 @@ def main():
     print(f"exporter hostname: {config['hostname']}")
     print(f"resource config file: {config['resources']}")
 
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
-
     global inspect
     if args.pystuck:
         from types import SimpleNamespace
 
         inspect = SimpleNamespace()
-        inspect.loop = loop
 
         import pystuck
 

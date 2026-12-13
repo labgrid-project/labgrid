@@ -34,6 +34,10 @@ Bug fixes in 26.0.2
 - Added the ``RemoteUSBHub`` resource, which exported ``USBHub`` resources
   are announced as. Previously, clients failed with ``unknown resource class
   RemoteUSBHub`` when using a ``RemotePlace`` containing a ``USBHub``.
+- The ``USBTMCDriver`` can now be used with local ``USBTMC`` resources.
+  Previously, creating the driver failed if the device was not present yet and
+  activating it always failed, because the AgentWrapper assumed a remote
+  resource.
 
 Release 26.0.1 (Released Oct 14, 2026)
 --------------------------------------

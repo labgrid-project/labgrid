@@ -50,6 +50,8 @@ Bug fixes in 26.0.2
 - ``packaging`` is now declared as a dependency of the ``kasa`` extra. The tapo
   power backend imports it, but it was previously only present transitively via
   ``pytest``.
+- The exporter no longer creates an unused event loop. pystuck now inspects the
+  correct exporter event loop.
 
 Release 26.0.1 (Released Oct 14, 2026)
 --------------------------------------

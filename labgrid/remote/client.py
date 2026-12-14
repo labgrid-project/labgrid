@@ -1434,6 +1434,8 @@ class ClientSession:
             raise InteractiveCommandError("rsync error", res)
 
     def sshfs(self):
+        if self.args.path and self.args.path.startswith(":") and self.args.mountpoint.startswith(":"):
+            raise ExecutionError("Ambiguous: Both path and mountpoint cannot start with ':'.")
         drv = self._get_ssh()
 
         drv.sshfs(

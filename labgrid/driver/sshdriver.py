@@ -1,6 +1,7 @@
 """The SSHDriver uses SSH as a transport to implement CommandProtocol, FileTransferProtocol and PortForwardProtocol"""
 
 import contextlib
+import getpass
 import os
 import re
 import stat
@@ -635,20 +636,37 @@ class SSHDriver(CommandMixin, Driver, CommandProtocol, FileTransferProtocol, Por
         )
         return sub.wait()
 
+    # development remote mounting/unmounting options will require:
+    # - an sshd running on the client host
+    # - the target able to authenticate to that sshd (e.g. via an SSH key)
+    # - sshfs available on the target
     @Driver.check_active
     @step(args=['path', 'mountpoint'])
     def sshfs(self, *, path=None, mountpoint=None, mount=False, unmount=False):
         """
         Mount a remote path from the target to a local mountpoint using sshfs.
 
+        A leading ':' marks which side is remote:
+        'sshfs :/path/on/target /local/mountpoint' exports the target
+        directory locally, while 'sshfs /local/path :/path/on/target' exports
+        the local directory to the target (a reverse mount).
+
         By default the mount blocks until it is interrupted (CTRL-C).
         With mount=True sshfs puts itself into the background instead, so the
         mount outlives this process and is torn down later via unmount=True.
+        Reverse mounts always use the background form.
         """
         if mountpoint is None:
             raise ExecutionError("No mountpoint given")
 
+        # a mountpoint with a leading ':' is a path on the target
+        mount_is_remote = mountpoint.startswith(':')
+
         if unmount:
+            if mount_is_remote:
+                self._sshfs_unmount_remote(mountpoint.lstrip(':'))
+                return
+
             if not os.path.ismount(mountpoint):
                 self.logger.info("Skipping, %s is not a mountpoint.", mountpoint)
                 return
@@ -661,6 +679,12 @@ class SSHDriver(CommandMixin, Driver, CommandProtocol, FileTransferProtocol, Por
 
         if not path:
             raise ExecutionError("Remote path is required for mounting")
+
+        if mount_is_remote:
+            if not mount:
+                raise ExecutionError("Remote mountpoints require the --mount flag.")
+            self._sshfs_mount_remote(path, mountpoint.lstrip(':'))
+            return
 
         # don't be picky about an added ':' prefix on the remote path
         path = path.lstrip(':')
@@ -708,6 +732,104 @@ class SSHDriver(CommandMixin, Driver, CommandProtocol, FileTransferProtocol, Por
             self.logger.info("Started SSHFS on %s. Press CTRL-C to stop.", mountpoint)
 
         sub.wait()
+
+    @cached_property
+    def _sshfs_control(self):
+        # Dedicated control socket for the reverse tunnel used by remote
+        # mounts. It uses a well-known path so a later sshfs --unmount
+        # invocation can find it, and it outlives the process which
+        # established the mount, just like the mount itself does.
+        address = self.networkservice.address.replace(':', '_')
+        return os.path.join(tempfile.gettempdir(), f"labgrid-sshfs-{self._get_username()}-{address}")
+
+    def _sshfs_tunnel_cmd(self, *args):
+        # the driver's SSH options, but without the main controlmaster
+        # option ("-o ControlPath=..."): the tunnel uses its own socket
+        opts = self.ssh_prefix[:-2] if self.control else list(self.ssh_prefix)
+        return [self._ssh, *opts,
+                "-S", self._sshfs_control,
+                "-p", str(self.networkservice.port),
+                *args,
+                "-l", self._get_username(),
+                self.networkservice.address]
+
+    def _sshfs_start_tunnel(self):
+        """
+        Ensure the dedicated sshfs controlmaster is running and forward a port
+        on the target back to the local SSH server.
+
+        Returns: the port on the target which is forwarded to localhost:22
+        """
+        if subprocess.run(self._sshfs_tunnel_cmd("-O", "check"), stderr=subprocess.DEVNULL).returncode != 0:
+            # ControlPersist keeps this master (and with it the tunnel and
+            # everything mounted through it) alive when this process exits
+            start = self._sshfs_tunnel_cmd("-o", "ControlMaster=yes",
+                                           "-o", "ControlPersist=yes",
+                                           "-o", "ServerAliveInterval=15",
+                                           "-f", "-N")
+            try:
+                subprocess.run(start, check=True)
+            except subprocess.CalledProcessError as e:
+                raise ExecutionError(f"Could not start SSH tunnel to {self.networkservice.address}") from e
+
+        result = subprocess.run(self._sshfs_tunnel_cmd("-O", "forward", "-R0:localhost:22"),
+                                capture_output=True, text=True)
+        if result.returncode != 0:
+            raise ExecutionError(f"Could not forward local SSH port to {self.networkservice.address}: {result.stderr.strip()}")
+        return int(result.stdout.strip())
+
+    def _sshfs_stop_tunnel(self):
+        # close tunnel and master; ignore errors, e.g. when it is gone already
+        subprocess.run(self._sshfs_tunnel_cmd("-O", "exit"), stderr=subprocess.DEVNULL)
+
+    def _sshfs_mount_remote(self, path, remote_mountpoint):
+        """
+        Export a local path to a mountpoint on the target.
+
+        sshfs runs on the target and mounts the local path through a reverse
+        port forward back to the local SSH server, so only the established
+        SSH direction (client -> target) needs to be routable.
+        """
+        # local path
+        local_path = os.path.abspath(path)
+        if not os.path.isdir(local_path):
+            raise ExecutionError(f"Local path '{path}' is not an existing directory")
+
+        # remote mountpoint: absolute, writable and not mounted yet
+        quoted = shlex.quote(remote_mountpoint)
+        res, stderr, ret = self.run(f"cd / && test -d {quoted} ; echo $?")
+        if res[0] != '0':
+            raise ExecutionError(f"Remote mountpoint {remote_mountpoint} is not a valid absolute path")
+
+        # - check if remote mountpoint is already mounted
+        res, stderr, ret = self.run(f"grep -qs ' {quoted} ' /proc/mounts ; echo $?")
+        if res[0] == '0':
+            self.logger.info("Remote destination %s is already mounted. Skipping", remote_mountpoint)
+            return
+
+        port = self._sshfs_start_tunnel()
+        local_user = os.environ.get("USER") or getpass.getuser()
+        source = shlex.quote(f"{local_user}@localhost:{local_path}")
+        # StrictHostKeyChecking=accept-new: sshfs has no terminal to ask for
+        # the client host key and the forwarded port changes on every mount
+        _, stderr, ret = self.run(f"sshfs -p {port:d} -o reconnect,ServerAliveInterval=15,StrictHostKeyChecking=accept-new {source} {quoted}")
+        if ret != 0:
+            self._sshfs_stop_tunnel()
+            raise ExecutionError(f"Failed to mount {local_path} on {remote_mountpoint}: {' '.join(stderr).strip()}")
+        self.logger.info("SSHFS mounted on target: %s -> %s (unmount manually)", local_path, remote_mountpoint)
+
+    def _sshfs_unmount_remote(self, remote_mountpoint):
+        self.logger.info("Unmounting remote %s", remote_mountpoint)
+        quoted = shlex.quote(remote_mountpoint)
+        res, stderr, ret = self.run(f"grep -qs ' {quoted} ' /proc/mounts ; echo $?")
+        if res[0] != '0':
+            self.logger.info("Skipping, %s is not a mountpoint on target", remote_mountpoint)
+        else:
+            # sshfs >= 3.x has no "-u" option, unmount via FUSE instead
+            _, stderr, ret = self.run(f"fusermount -u {quoted}")
+            if ret != 0:
+                raise ExecutionError(f"Failed to unmount {remote_mountpoint}: {' '.join(stderr).strip()}")
+        self._sshfs_stop_tunnel()
 
     def get_status(self):
         """The SSHDriver is always connected, return 1"""

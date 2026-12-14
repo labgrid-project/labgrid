@@ -90,7 +90,7 @@ The following environment variable can be used to configure labgrid-exporter.
 LG_COORDINATOR
 ~~~~~~~~~~~~~~
 This variable can be used to set the default coordinator in the format
-``HOST[:PORT]`` (instead of using the ``-x`` option).
+``HOST[:PORT]`` (instead of using the ``-c`` option).
 
 EXAMPLES
 --------

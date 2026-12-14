@@ -541,7 +541,8 @@ Command-Line Options
 The pytest plugin also supports the verbosity argument of pytest:
 
 - ``-vv``: activates the step reporting feature, showing function parameters and/or results
-- ``-vvv``: activates debug logging
+- ``-vvv``: additionally shows console output (``CONSOLE`` log level)
+- ``-vvvv``: activates debug logging
 
 This allows debugging during the writing of tests and inspection during test runs.
 
@@ -873,7 +874,7 @@ The test can be marked as ``xfail`` for that feature:
 
    import pytest
 
-   @pytest.mark.lg_feature("camera"])
+   @pytest.mark.lg_feature("camera")
    @pytest.mark.lg_xfail_feature(
        "special-camera-3000",
        reason="known bug xy on special-camera-3000",

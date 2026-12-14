@@ -177,6 +177,7 @@ class SSHDriver(CommandMixin, Driver, CommandProtocol, FileTransferProtocol, Por
         self._ssh = self._get_tool("ssh")
         self._scp = self._get_tool("scp")
         self._sshfs = self._get_tool("sshfs")
+        self._fusermount = self._get_tool("fusermount")
         self._rsync = self._get_tool("rsync")
         self._processes = []
 
@@ -636,7 +637,53 @@ class SSHDriver(CommandMixin, Driver, CommandProtocol, FileTransferProtocol, Por
 
     @Driver.check_active
     @step(args=['path', 'mountpoint'])
-    def sshfs(self, *, path, mountpoint):
+    def sshfs(self, *, path=None, mountpoint=None, mount=False, unmount=False):
+        """
+        Mount a remote path from the target to a local mountpoint using sshfs.
+
+        By default the mount blocks until it is interrupted (CTRL-C).
+        With mount=True sshfs puts itself into the background instead, so the
+        mount outlives this process and is torn down later via unmount=True.
+        """
+        if mountpoint is None:
+            raise ExecutionError("No mountpoint given")
+
+        if unmount:
+            if not os.path.ismount(mountpoint):
+                self.logger.info("Skipping, %s is not a mountpoint.", mountpoint)
+                return
+
+            self.logger.info("Unmounting %s", mountpoint)
+            result = subprocess.run([self._fusermount, "-u", mountpoint], capture_output=True, text=True)
+            if result.returncode != 0:
+                raise ExecutionError(f"error unmounting {mountpoint}: {result.stderr.strip()}")
+            return
+
+        if not path:
+            raise ExecutionError("Remote path is required for mounting")
+
+        # don't be picky about an added ':' prefix on the remote path
+        path = path.lstrip(':')
+
+        if os.path.ismount(mountpoint):
+            self.logger.info("Destination %s is already mounted. Skipping", mountpoint)
+            return
+
+        if mount:
+            # daemonized mount: sshfs returns once the mount is active,
+            # reconnect and keepalive options let it survive network blips
+            remote_src = f"{self._get_username()}@{self.networkservice.address}:{path}"
+            complete_cmd = [self._sshfs, "-p", str(self.networkservice.port),
+                            "-o", "reconnect,ServerAliveInterval=15,ServerAliveCountMax=3",
+                            remote_src, mountpoint]
+            self.logger.debug("Running command: %s", complete_cmd)
+            result = subprocess.run(complete_cmd, capture_output=True, text=True)
+            if result.returncode != 0:
+                raise ExecutionError(f"error mounting {remote_src}: {result.stderr.strip()}")
+            self.logger.info("SSHFS mounted in background: %s (unmount manually)", mountpoint)
+            return
+
+        # blocking mount via the driver's controlmaster
         if not self._check_keepalive():
             raise ExecutionError("Keepalive no longer running")
 

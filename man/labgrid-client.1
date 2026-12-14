@@ -884,14 +884,15 @@ mount via sshfs (blocking)
 .INDENT 3.5
 .sp
 .EX
-usage: labgrid\-client sshfs [\-\-name NAME] path mountpoint
+usage: labgrid\-client sshfs [\-\-name NAME] [\-\-mount | \-\-unmount]
+                            [path] mountpoint
 .EE
 .UNINDENT
 .UNINDENT
 .INDENT 0.0
 .TP
 .B path
-remote path on the target
+remote path on the target (only for mounting)
 .UNINDENT
 .INDENT 0.0
 .TP
@@ -902,6 +903,16 @@ local path
 .TP
 .B \-\-name <name>, \-n <name>
 optional resource name
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-mount
+mount daemonized (manual unmount required)
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-unmount
+unmount the local path
 .UNINDENT
 .SS labgrid\-client telnet
 .sp

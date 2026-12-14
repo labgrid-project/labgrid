@@ -44,6 +44,12 @@ killed, the remote client sees end of file on its standard input.
 If standard input cannot be watched (for example ``/dev/null``), only the
 signals end the hold.
 
+A ``RemotePlace`` raises ``NoResourceFoundError`` when its place is no longer
+acquired by (or shared with) the user, so a test using it fails instead of
+accessing a board someone else may have acquired by then.
+This is checked whenever the target updates its resources (for example on
+``get_driver()`` or ``activate()``), not continuously.
+
 Place Scheduling
 ~~~~~~~~~~~~~~~~
 

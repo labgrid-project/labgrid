@@ -998,3 +998,39 @@ def test_place_acquired_resources_restored_on_coordinator_restart(coordinator, p
     with pexpect.spawn(f'{sys.executable} -m labgrid.remote.client -p test show') as spawn:
         spawn.expect(pexpect.EOF)
     assert b"Acquired resource 'NetworkSerialPort' (testhost/Testport/NetworkSerialPort/NetworkSerialPort)" in spawn.before
+
+
+def test_remoteplace_place_lost(place_acquire, tmpdir, isolated_resource_managers):
+    from labgrid.environment import Environment
+    from labgrid.exceptions import NoResourceFoundError
+
+    p = tmpdir.join("config.yaml")
+    p.write(
+        """
+    targets:
+      test1:
+        role: foo
+        resources:
+          RemotePlace:
+            name: test
+    """
+    )
+    e = Environment(str(p))
+    t = e.get_target("test1")
+    t.await_resources(t.resources)
+
+    with pexpect.spawn(
+        f'{sys.executable} -m labgrid.remote.client -p test release --kick',
+        env=os.environ | {"LG_USERNAME": "someoneelse"},
+    ) as spawn:
+        spawn.expect(pexpect.EOF)
+        spawn.close()
+        assert spawn.exitstatus == 0, spawn.before.strip()
+
+    try:
+        with pytest.raises(NoResourceFoundError, match="remote place test can no longer be used"):
+            t.update_resources()
+    finally:
+        # place_acquire releases the place afterwards
+        with pexpect.spawn(f'{sys.executable} -m labgrid.remote.client -p test acquire') as spawn:
+            spawn.expect(pexpect.EOF)

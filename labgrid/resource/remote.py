@@ -18,7 +18,9 @@ class RemotePlaceManager(ResourceManager):
         self.session = None
         self.ready = None
         self.expanded_resources = []
+        self.place_names = []
         self.last_sync = 0.0
+        self.warned_disconnected = False
 
     def _get_credentials(self):
         from ..remote.common import get_client_credentials
@@ -75,6 +77,7 @@ class RemotePlaceManager(ResourceManager):
             self._start()
         place = self.session.get_place(remote_place.name)  # pylint: disable=no-member
         resource_entries = self.session.get_target_resources(place)  # pylint: disable=no-member
+        self.place_names.append(place.name)
         expanded = []
         for (resource_name, _), resource_entry in resource_entries.items():
             new = target_factory.make_resource(
@@ -125,6 +128,7 @@ class RemotePlaceManager(ResourceManager):
             except asyncio.TimeoutError:
                 self.logger.warning("coordinator did not respond in time, continuing with possibly outdated resources")
             self.last_sync = time.monotonic()
+        self._check_places()
         for resource in self.expanded_resources:
             # coordinator dropped resource
             if not resource._remote_entry.data:
@@ -149,6 +153,29 @@ class RemotePlaceManager(ResourceManager):
                 self.logger.debug("changed attributes for %s:", resource)
                 for k, v_old, v_new in changes:
                     self.logger.debug("  %s: %s -> %s", k, v_old, v_new)
+
+
+    def _check_places(self):
+        """Fail if a place is no longer acquired by (or shared with) us, so
+        that we stop using it once someone else may have acquired it."""
+        from ..remote.client import UserError
+
+        if self.session.stopping.is_set():
+            if not self.warned_disconnected:
+                self.logger.warning(
+                    "connection to the coordinator lost, cannot check if places %s are still acquired",
+                    ", ".join(self.place_names),
+                )
+                self.warned_disconnected = True
+            return
+        for name in self.place_names:
+            place = self.session.places.get(name)
+            if place is None:
+                raise NoResourceFoundError(f"remote place {name} was deleted")
+            try:
+                self.session._check_allowed(place)  # pylint: disable=protected-access
+            except UserError as e:
+                raise NoResourceFoundError(f"remote place {name} can no longer be used: {e}") from e
 
 
 @target_factory.reg_resource

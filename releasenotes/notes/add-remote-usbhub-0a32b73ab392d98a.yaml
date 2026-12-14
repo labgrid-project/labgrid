@@ -1,0 +1,6 @@
+---
+fixes:
+  - |
+    Added the ``RemoteUSBHub`` resource, which exported ``USBHub`` resources
+    are announced as. Previously, clients failed with ``unknown resource class
+    RemoteUSBHub`` when using a ``RemotePlace`` containing a ``USBHub``.

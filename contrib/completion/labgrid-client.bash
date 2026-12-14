@@ -2,7 +2,7 @@
 
 # options top level and subcommands support
 _labgrid_shared_options="--help"
-_labgrid_main_opts_with_value="@(-x|--coordinator|-c|--config|-p|--place|-s|--state|-i|--initial-state|-P|--proxy)"
+_labgrid_main_opts_with_value="@(-x|--coordinator|--cacert|-c|--config|-p|--place|-s|--state|-i|--initial-state|-P|--proxy)"
 
 # Parses labgrid-client arguments
 # Sets arg to subcommand, excluding options and their values.
@@ -219,7 +219,7 @@ _labgrid_client_add_named_match()
         # only complete second argument
         [ "$args" -ne 2 ] && return
 
-        _labgrid_complete resources
+        _labgrid_complete resources "$cur"
         return
         ;;
     esac
@@ -277,7 +277,17 @@ _labgrid_client_release_from()
     esac
 }
 
+_labgrid_client_share()
+{
+    _labgrid_client_release_from
+}
+
 _labgrid_client_allow()
+{
+    _labgrid_client_share
+}
+
+_labgrid_client_unshare()
 {
     _labgrid_client_release_from
 }
@@ -303,7 +313,7 @@ _labgrid_client_power()
         ;;
     *)
         local args
-        _labgrid_count_args "@(-t|--delay)" || return
+        _labgrid_count_args "@(-t|--delay|-n|--name)" || return
         # only complete second argument
         [ "$args" -ne 2 ] && return
 
@@ -360,7 +370,7 @@ _labgrid_client_console()
         ;;
     *)
         local args
-        _labgrid_count_args || return
+        _labgrid_count_args "@(--logfile)" || return
         # only complete second argument
         [ "$args" -ne 2 ] && return
 
@@ -543,7 +553,7 @@ _labgrid_client_usb_mux()
                  host-dut \
                  host-device \
                  host-dut+host-device"
-        COMPREPLY=( $(compgen -W "$actions") )
+        COMPREPLY=( $(compgen -W "$actions" -- "$cur") )
         ;;
     esac
 }
@@ -781,9 +791,8 @@ _labgrid_client_write_files()
     -p|--partition)
         ;&
     -t|--target-directory)
-        ;&
-    -T)
-        ;&
+        return
+        ;;
     -n|--name)
         _labgrid_complete match-names "$cur"
         return
@@ -792,14 +801,67 @@ _labgrid_client_write_files()
 
     case "$cur" in
     -*)
-        local options="--wait --partition --target-directory --name $_labgrid_shared_options"
+        local options="--wait --partition --target-directory -T --name $_labgrid_shared_options"
         COMPREPLY=( $(compgen -W "$options" -- "$cur") )
         ;;
     *)
-        local args
-        _labgrid_count_args "@(-w|--wait|-p|--partition|-t|--target-directory|-T|-n|--name)" || return
-
         _filedir
+        ;;
+    esac
+}
+
+_labgrid_client_netns()
+{
+    local cur prev words cword
+    _init_completion || return
+
+    case "$prev" in
+    -a|--address)
+        ;&
+    --mac-address)
+        return
+        ;;
+    -e|--nsenter)
+        _filedir
+        return
+        ;;
+    -n|--name)
+        _labgrid_complete match-names "$cur"
+        return
+        ;;
+    esac
+
+    case "$cur" in
+    -*)
+        local options="--name --address --mac-address --nsenter $_labgrid_shared_options"
+        COMPREPLY=( $(compgen -W "$options" -- "$cur") )
+        ;;
+    esac
+}
+
+_labgrid_client_adb()
+{
+    local cur prev words cword
+    _init_completion || return
+
+    case "$prev" in
+    -n|--name)
+        _labgrid_complete match-names "$cur"
+        return
+        ;;
+    esac
+
+    case "$cur" in
+    -*)
+        COMPREPLY=( $(compgen -W "--name $_labgrid_shared_options" -- "$cur") )
+        ;;
+    *)
+        local args
+        _labgrid_count_args "@(-n|--name)" || return
+        # only complete second argument
+        [ "$args" -ne 2 ] && return
+
+        COMPREPLY=( $(compgen -W "scrcpy" -- "$cur") )
         ;;
     esac
 }
@@ -855,6 +917,8 @@ _labgrid_client()
         # complete top level option values
         if $last_arg_opt_with_value; then
             case "$prev" in
+            --cacert)
+                ;&
             -c|--config)
                 _filedir
                 ;;
@@ -869,6 +933,8 @@ _labgrid_client()
         --*)
             # top level args completion
             local options="--coordinator \
+                           --tls \
+                           --cacert \
                            --config \
                            --place \
                            --state \
@@ -883,7 +949,8 @@ _labgrid_client()
             ;;
         *)
             # top level subcommand completion
-            local subcommands="monitor \
+            local subcommands="help \
+                               monitor \
                                resources \
                                places \
                                who \
@@ -902,7 +969,8 @@ _labgrid_client()
                                release \
                                unlock \
                                release-from \
-                               allow \
+                               share \
+                               unshare \
                                env \
                                power \
                                io \
@@ -921,6 +989,7 @@ _labgrid_client()
                                telnet \
                                video \
                                audio \
+                               netns \
                                tmc \
                                write-image \
                                write-files \
@@ -929,7 +998,9 @@ _labgrid_client()
                                wait \
                                reservations \
                                version \
-                               export"
+                               export \
+                               adb \
+                               edit"
             COMPREPLY=( $(compgen -W "$subcommands" -- "$cur") )
             return
             ;;

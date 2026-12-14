@@ -7,7 +7,6 @@ import shutil
 import socket
 import subprocess
 import re
-import tempfile
 import time
 
 import attr
@@ -107,7 +106,6 @@ class QEMUDriver(ConsoleExpectMixin, Driver, PowerProtocol, ConsoleProtocol):
         self.txdelay = None
         self.txchunk = None
         self._child = None
-        self._tempdir = None
         self._socket = None
         self._clientsocket = None
         self._forwarded_ports = {}
@@ -227,11 +225,11 @@ class QEMUDriver(ConsoleExpectMixin, Driver, PowerProtocol, ConsoleProtocol):
         return cmd
 
     def on_activate(self):
-        self._tempdir = tempfile.mkdtemp(prefix="labgrid-qemu-tmp-")
-        sockpath = f"{self._tempdir}/serialrw"
-        self._socket = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self._socket.bind(sockpath)
+        self._socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        serial_socket_addr = '127.0.0.1'
+        self._socket.bind((serial_socket_addr, 0))
         self._socket.listen(0)
+        serial_socket_port = self._socket.getsockname()[1]
 
         qemu_cmd = self.get_qemu_base_args()
 
@@ -239,10 +237,8 @@ class QEMUDriver(ConsoleExpectMixin, Driver, PowerProtocol, ConsoleProtocol):
         qemu_cmd.append("-qmp")
         qemu_cmd.append("stdio")
 
-        qemu_cmd.append("-chardev")
-        qemu_cmd.append(f"socket,id=serialsocket,path={sockpath}")
         qemu_cmd.append("-serial")
-        qemu_cmd.append("chardev:serialsocket")
+        qemu_cmd.append(f"tcp:{serial_socket_addr}:{serial_socket_port}")
 
         self.logger.debug("Starting with: %s", qemu_cmd)
         self._child = subprocess.Popen(qemu_cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -291,9 +287,6 @@ class QEMUDriver(ConsoleExpectMixin, Driver, PowerProtocol, ConsoleProtocol):
         if self._socket:
             self._socket.close()
             self._socket = None
-        if self._tempdir:
-            shutil.rmtree(self._tempdir)
-            self._tempdir = None
 
     @Driver.check_active
     @step()

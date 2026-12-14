@@ -1,0 +1,5 @@
+---
+fixes:
+  - |
+    The ``TasmotaPowerDriver`` now actually waits for an MQTT publish to
+    complete.

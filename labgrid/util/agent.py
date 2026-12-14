@@ -19,8 +19,9 @@ def s2b(s):
 # Similar to b2s and s2b, py2s and s2py will convert python objects to strings
 # using pickle. This is important when exact python types need to be passed to
 # the wrappers, for example tuples.
-# Only use these to pass parameters from the wrapper to the agent, as
-# unpickling is not secure with untrusted data.
+# WARNING: s2py() unpickles and therefore executes code embedded in its input.
+# Only call it on data from local agents. Never call it on data received from
+# a remote agent since that would allow remote code execution on the client.
 
 def py2s(o):
     return b2s(pickle.dumps(o))

@@ -287,6 +287,8 @@ Currently available are:
 ``tplink``
   Controls *TP-Link power strips* via `python-kasa
   <https://github.com/python-kasa/python-kasa>`_.
+  The strip is accessed via the local Kasa protocol on TCP port 9999,
+  which is forwarded via SSH if a proxy is used (e.g. with an isolated exporter).
 
 ``ubus``
   Controls *PoE switches* running OpenWrt using the

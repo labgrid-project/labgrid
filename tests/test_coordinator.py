@@ -869,3 +869,16 @@ def test_coordinator_place_set_remote_place_config_changed(coordinator, coordina
     with pytest.raises(grpc.RpcError) as excinfo:
         stub.SetPlaceRemotePlaceConfig(request)
     assert excinfo.value.code() == grpc.StatusCode.FAILED_PRECONDITION
+
+
+def test_coordinator_save_on_shutdown(coordinator, coordinator_place):
+    # stop the coordinator which just got a place via the coordinator_place fixture so it can't
+    # save within the 15 second save interval
+    coordinator.stop()
+    # start again
+    coordinator.start()
+
+    # make sure the place survived the restart
+    stub = coordinator_place
+    res = stub.GetPlace(labgrid_coordinator_pb2.GetPlaceRequest(name="test"))
+    assert res.place.name == "test"

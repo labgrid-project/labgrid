@@ -276,7 +276,9 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
             except Exception:  # pylint: disable=broad-except
                 traceback.print_exc()
 
-    def save_later(self):
+    def save_later(self, *, resources=False):
+        if resources and not self.debug:
+            return
         logging.debug("Setting Save-later")
         self.save_scheduled = True
 
@@ -407,6 +409,7 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
         print(place)
         place.matches.append(ResourceMatch(exporter="*", group=name, cls="*"))
         self.places[name] = place
+        self.save_later()
 
     def get_exporter_by_name(self, name):
         for exporter in self.exporters.values():
@@ -439,6 +442,7 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
 
         for client in self.clients.values():
             client.queue.put_nowait(msg)
+        self.save_later()
 
     def _publish_resource(self, resource: ResourceImport):
         msg = labgrid_coordinator_pb2.ClientOutMessage()
@@ -517,7 +521,7 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
                         if action is Action.ADD:
                             async with self.lock:
                                 self._add_default_place(in_msg.resource.path.group_name)
-                        self.save_later()
+                        self.save_later(resources=True)
                     else:
                         logging.warning("received unknown kind %s from exporter %s (version %s)", kind, name, version)
 
@@ -577,7 +581,6 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
         place = Place(name)
         self.places[name] = place
         self._publish_place(place)
-        self.save_later()
         return place
 
     @locked
@@ -619,7 +622,6 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
         place.aliases.add(alias)
         place.touch()
         self._publish_place(place)
-        self.save_later()
         return labgrid_coordinator_pb2.AddPlaceAliasResponse()
 
     @locked
@@ -636,7 +638,6 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
             await context.abort(grpc.StatusCode.INVALID_ARGUMENT, f"Failed to remove {alias} from {placename}")
         place.touch()
         self._publish_place(place)
-        self.save_later()
         return labgrid_coordinator_pb2.DeletePlaceAliasResponse()
 
     @locked
@@ -665,7 +666,6 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
                 place.tags[k] = v
         place.touch()
         self._publish_place(place)
-        self.save_later()
         return labgrid_coordinator_pb2.SetPlaceTagsResponse()
 
     @locked
@@ -679,7 +679,6 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
         place.comment = comment
         place.touch()
         self._publish_place(place)
-        self.save_later()
         return labgrid_coordinator_pb2.SetPlaceCommentResponse()
 
     @locked
@@ -703,7 +702,6 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
         place.remote_place_config = remote_place_config
         place.touch()
         self._publish_place(place)
-        self.save_later()
         return labgrid_coordinator_pb2.SetPlaceRemotePlaceConfigResponse()
 
     @locked
@@ -721,7 +719,6 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
         place.matches.append(rm)
         place.touch()
         self._publish_place(place)
-        self.save_later()
         return labgrid_coordinator_pb2.AddPlaceMatchResponse()
 
     @locked
@@ -740,7 +737,6 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
             await context.abort(grpc.StatusCode.INVALID_ARGUMENT, f"Match {rm} does not exist in {placename}")
         place.touch()
         self._publish_place(place)
-        self.save_later()
         return labgrid_coordinator_pb2.DeletePlaceMatchResponse()
 
     async def _acquire_resource(self, place, resource):
@@ -999,7 +995,6 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
         place.touch()
         self.reservation_place_cooldowns[place.name] = time.monotonic() + self.reservation_retry_cooldown
         self._publish_place(place)
-        self.save_later()
 
     @add_identity
     @locked
@@ -1054,7 +1049,6 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
             )
         place.touch()
         self._publish_place(place)
-        self.save_later()
         self.schedule_reservations()
         print(f"{place.name}: place acquired by {place.acquired}")
         return labgrid_coordinator_pb2.AcquirePlaceResponse()
@@ -1086,7 +1080,6 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
         except CoordinatorError as e:
             place.touch()
             self._publish_place(place)
-            self.save_later()
             message = f"Failed to release resources for place {name}"
             if str(e):
                 message += f": {e}"
@@ -1096,7 +1089,6 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
         place.allowed = set()
         place.touch()
         self._publish_place(place)
-        self.save_later()
         self.schedule_reservations()
         print(f"{place.name}: place released")
         return labgrid_coordinator_pb2.ReleasePlaceResponse()
@@ -1120,7 +1112,6 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
         place.allowed.add(user)
         place.touch()
         self._publish_place(place)
-        self.save_later()
 
     @add_identity
     @locked
@@ -1168,7 +1159,6 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
             place.allowed.remove(user)
             place.touch()
             self._publish_place(place)
-            self.save_later()
         except KeyError:
             await context.abort(grpc.StatusCode.FAILED_PRECONDITION, f"Place {placename} is not shared with {user}")
 

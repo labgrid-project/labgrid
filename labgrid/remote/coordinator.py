@@ -1495,6 +1495,10 @@ async def serve(listen, cleanup, server_credentials=None, debug=False) -> None:
     print(f"listening on {host}:{bound}", flush=True)
     await server.wait_for_termination()
 
+    # write changes which the poll loop has not saved yet
+    if coordinator.save_scheduled:
+        await coordinator.save()
+
 
 def get_server_credentials(args: argparse.Namespace) -> Optional[grpc.ServerCredentials]:
     if not args.tls:

@@ -1,5 +1,6 @@
 import pytest
 import socket
+import subprocess
 from pexpect import TIMEOUT, EOF
 
 from labgrid import Environment
@@ -422,3 +423,214 @@ def test_start_process_read(ssh_localhost):
         p.write(b"ABC\n")
         assert p.read(3, timeout=10.0) == b"ABC"
         assert p.read(1) == b"\n"
+
+def test_sshfs_mount_daemonized(target, ssh_driver_mocked, mocker):
+    s = ssh_driver_mocked
+    target.activate(s)
+    mocker.patch('os.path.ismount', return_value=False)
+    run = mocker.patch('subprocess.run')
+    run.return_value = mocker.MagicMock(returncode=0, stderr="")
+    s.sshfs(path="/remote/path", mountpoint="/mnt/local", mount=True)
+    run.assert_called_once_with(
+        ["sshfs", "-p", "22", "-o", "reconnect,ServerAliveInterval=15,ServerAliveCountMax=3",
+         "root@1.2.3.4:/remote/path", "/mnt/local"],
+        capture_output=True, text=True,
+    )
+
+def test_sshfs_mount_daemonized_colon_prefix(target, ssh_driver_mocked, mocker):
+    s = ssh_driver_mocked
+    target.activate(s)
+    mocker.patch('os.path.ismount', return_value=False)
+    run = mocker.patch('subprocess.run')
+    run.return_value = mocker.MagicMock(returncode=0, stderr="")
+    s.sshfs(path=":/remote/path", mountpoint="/mnt/local", mount=True)
+    assert run.call_args[0][0][-2] == "root@1.2.3.4:/remote/path"
+
+def test_sshfs_mount_daemonized_error(target, ssh_driver_mocked, mocker):
+    s = ssh_driver_mocked
+    target.activate(s)
+    mocker.patch('os.path.ismount', return_value=False)
+    run = mocker.patch('subprocess.run')
+    run.return_value = mocker.MagicMock(returncode=1, stderr="connection refused\n")
+    with pytest.raises(ExecutionError, match="connection refused"):
+        s.sshfs(path="/remote/path", mountpoint="/mnt/local", mount=True)
+
+def test_sshfs_mount_daemonized_already_mounted(target, ssh_driver_mocked, mocker):
+    s = ssh_driver_mocked
+    target.activate(s)
+    mocker.patch('os.path.ismount', return_value=True)
+    run = mocker.patch('subprocess.run')
+    s.sshfs(path="/remote/path", mountpoint="/mnt/local", mount=True)
+    assert not run.called
+
+def test_sshfs_mount_no_path(target, ssh_driver_mocked, mocker):
+    s = ssh_driver_mocked
+    target.activate(s)
+    with pytest.raises(ExecutionError, match="path is required"):
+        s.sshfs(mountpoint="/mnt/local", mount=True)
+
+def test_sshfs_blocking_mount(target, ssh_driver_mocked, mocker):
+    s = ssh_driver_mocked
+    target.activate(s)
+    mocker.patch('os.path.ismount', return_value=False)
+    mocker.patch.object(s, "_check_keepalive", return_value=True)
+    popen = mocker.patch('subprocess.Popen')
+    sub = popen.return_value
+    # exits only on the second wait(), so the mount stayed up
+    sub.wait.side_effect = [subprocess.TimeoutExpired("sshfs", 1), 0]
+    s.sshfs(path="/remote/path", mountpoint="/mnt/local")
+    cmd = popen.call_args[0][0]
+    assert cmd[0] == "sshfs"
+    assert "ControlPath=" in " ".join(cmd)
+    assert sub.wait.call_count == 2
+
+def test_sshfs_blocking_mount_error(target, ssh_driver_mocked, mocker):
+    s = ssh_driver_mocked
+    target.activate(s)
+    mocker.patch('os.path.ismount', return_value=False)
+    mocker.patch.object(s, "_check_keepalive", return_value=True)
+    popen = mocker.patch('subprocess.Popen')
+    sub = popen.return_value
+    sub.wait.return_value = 1  # sshfs exited immediately
+    with pytest.raises(ExecutionError, match="error executing command"):
+        s.sshfs(path="/remote/path", mountpoint="/mnt/local")
+
+def test_sshfs_unmount_local(target, ssh_driver_mocked, mocker):
+    s = ssh_driver_mocked
+    target.activate(s)
+    mocker.patch('os.path.ismount', return_value=True)
+    run = mocker.patch('subprocess.run')
+    run.return_value = mocker.MagicMock(returncode=0, stderr="")
+    s.sshfs(mountpoint="/mnt/local", unmount=True)
+    run.assert_called_once_with(["fusermount", "-u", "/mnt/local"], capture_output=True, text=True)
+
+def test_sshfs_unmount_local_not_mounted(target, ssh_driver_mocked, mocker):
+    s = ssh_driver_mocked
+    target.activate(s)
+    mocker.patch('os.path.ismount', return_value=False)
+    run = mocker.patch('subprocess.run')
+    s.sshfs(mountpoint="/mnt/local", unmount=True)
+    assert not run.called
+
+def test_sshfs_unmount_local_error(target, ssh_driver_mocked, mocker):
+    s = ssh_driver_mocked
+    target.activate(s)
+    mocker.patch('os.path.ismount', return_value=True)
+    run = mocker.patch('subprocess.run')
+    run.return_value = mocker.MagicMock(returncode=1, stderr="target is busy\n")
+    with pytest.raises(ExecutionError, match="target is busy"):
+        s.sshfs(mountpoint="/mnt/local", unmount=True)
+
+def test_sshfs_remote_mount_needs_mount_flag(target, ssh_driver_mocked, mocker):
+    s = ssh_driver_mocked
+    target.activate(s)
+    with pytest.raises(ExecutionError, match="--mount"):
+        s.sshfs(path="/local/path", mountpoint=":/remote/dir")
+
+def test_sshfs_remote_mount(target, ssh_driver_mocked, mocker):
+    s = ssh_driver_mocked
+    target.activate(s)
+    mocker.patch('os.path.isdir', return_value=True)
+    # existing controlmaster, sshd gets forwarded to port 2222
+    run = mocker.patch('subprocess.run')
+    run.side_effect = [
+        mocker.MagicMock(returncode=0),  # -O check
+        mocker.MagicMock(returncode=0, stdout="2222\n"),  # -O forward
+    ]
+    s.run = mocker.MagicMock(side_effect=[
+        (["0"], [], 0),  # test -d /remote/dir
+        (["0"], [], 0),  # test -r -w /remote/dir
+        (["1"], [], 0),  # grep /proc/mounts: not mounted yet
+        ([], [], 0),  # sshfs on the target
+    ])
+    s.sshfs(path="/local/path", mountpoint=":/remote/dir", mount=True)
+    forward_cmd = run.call_args_list[1][0][0]
+    assert "-R0:localhost:22" in forward_cmd
+    mount_cmd = s.run.call_args_list[-1][0][0]
+    assert mount_cmd.startswith("sshfs -p 2222")
+    assert "StrictHostKeyChecking=accept-new" in mount_cmd
+    assert mount_cmd.endswith("/remote/dir")
+
+def test_sshfs_remote_mount_already_mounted(target, ssh_driver_mocked, mocker):
+    s = ssh_driver_mocked
+    target.activate(s)
+    mocker.patch('os.path.isdir', return_value=True)
+    run = mocker.patch('subprocess.run')
+    s.run = mocker.MagicMock(side_effect=[
+        (["0"], [], 0),  # test -d
+        (["0"], [], 0),  # test -r -w
+        (["0"], [], 0),  # grep /proc/mounts: already mounted
+    ])
+    s.sshfs(path="/local/path", mountpoint=":/remote/dir", mount=True)
+    assert not run.called
+
+def test_sshfs_remote_mount_permission_denied(target, ssh_driver_mocked, mocker):
+    s = ssh_driver_mocked
+    target.activate(s)
+    mocker.patch('os.path.isdir', return_value=True)
+    s.run = mocker.MagicMock(side_effect=[
+        (["0"], [], 0),  # test -d
+        (["1"], [], 0),  # test -r -w fails
+    ])
+    with pytest.raises(ExecutionError, match="Permission denied"):
+        s.sshfs(path="/local/path", mountpoint=":/remote/dir", mount=True)
+
+def test_sshfs_start_tunnel(target, ssh_driver_mocked, mocker):
+    s = ssh_driver_mocked
+    target.activate(s)
+    run = mocker.patch('subprocess.run')
+    run.side_effect = [
+        mocker.MagicMock(returncode=1),  # -O check: no master yet
+        mocker.MagicMock(returncode=0),  # start master with the tunnel
+        mocker.MagicMock(returncode=0, stdout="2222\n"),  # -O forward
+    ]
+    assert s._sshfs_start_tunnel() == 2222
+    start_cmd = run.call_args_list[1][0][0]
+    assert "-f" in start_cmd and "-N" in start_cmd
+    assert "ControlPersist=yes" in " ".join(start_cmd)
+
+def test_sshfs_start_tunnel_start_error(target, ssh_driver_mocked, mocker):
+    s = ssh_driver_mocked
+    target.activate(s)
+    run = mocker.patch('subprocess.run')
+    run.side_effect = [
+        mocker.MagicMock(returncode=1),  # -O check: no master yet
+        subprocess.CalledProcessError(255, "ssh"),  # start fails
+    ]
+    with pytest.raises(ExecutionError, match="Could not start SSH tunnel"):
+        s._sshfs_start_tunnel()
+
+def test_sshfs_start_tunnel_forward_error(target, ssh_driver_mocked, mocker):
+    s = ssh_driver_mocked
+    target.activate(s)
+    run = mocker.patch('subprocess.run')
+    run.side_effect = [
+        mocker.MagicMock(returncode=0),  # -O check
+        mocker.MagicMock(returncode=1, stderr="mux problem\n"),  # -O forward
+    ]
+    with pytest.raises(ExecutionError, match="mux problem"):
+        s._sshfs_start_tunnel()
+
+def test_sshfs_remote_unmount(target, ssh_driver_mocked, mocker):
+    s = ssh_driver_mocked
+    target.activate(s)
+    run = mocker.patch('subprocess.run')
+    run.return_value = mocker.MagicMock(returncode=0)  # -O exit
+    s.run = mocker.MagicMock(side_effect=[
+        (["0"], [], 0),  # grep /proc/mounts: mounted
+        ([], [], 0),  # fusermount -u on the target
+    ])
+    s.sshfs(mountpoint=":/remote/dir", unmount=True)
+    assert s.run.call_args_list[-1][0][0] == "fusermount -u /remote/dir"
+    assert "exit" in run.call_args[0][0]
+
+def test_sshfs_remote_unmount_not_mounted(target, ssh_driver_mocked, mocker):
+    s = ssh_driver_mocked
+    target.activate(s)
+    run = mocker.patch('subprocess.run')
+    run.return_value = mocker.MagicMock(returncode=0)  # -O exit
+    s.run = mocker.MagicMock(side_effect=[(["1"], [], 0)])  # grep: not mounted
+    s.sshfs(mountpoint=":/remote/dir", unmount=True)
+    # no sshfs -u, but the tunnel is closed anyway
+    assert s.run.call_count == 1
+    assert run.called

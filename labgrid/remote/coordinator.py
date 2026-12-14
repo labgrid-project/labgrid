@@ -8,7 +8,9 @@ from functools import wraps
 import time
 from contextlib import contextmanager
 import copy
+import hmac
 import random
+import secrets
 import signal
 import pathlib
 from typing import Optional
@@ -178,6 +180,25 @@ class ResourceImport(ResourceEntry):
     orphaned = attr.ib(init=False, default=False, validator=attr.validators.instance_of(bool))
 
 
+@attr.s(eq=False)
+class Hold:
+    """A place acquisition which ends with the acquiring client's session.
+
+    While its ClientSession is gone (session is None), release_task releases
+    the place once the coordinator's hold grace period has passed, unless the
+    client resumes the hold with its token from a new connection first.
+    """
+
+    token = attr.ib(validator=attr.validators.instance_of(str))
+    session = attr.ib(default=None)
+    release_task = attr.ib(default=None, init=False)
+
+    def cancel_release(self):
+        if self.release_task is not None:
+            self.release_task.cancel()
+            self.release_task = None
+
+
 def locked(func):
     @wraps(func)
     async def wrapper(self, *args, **kwargs):
@@ -228,13 +249,15 @@ class ExporterError(CoordinatorError):
 
 
 class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
-    def __init__(self, *, debug=False, restore_acquired=False) -> None:
+    def __init__(self, *, debug=False, restore_acquired=False, hold_grace=60.0) -> None:
         self.places: dict[str, Place] = {}
         self.reservations = {}
+        self.holds: dict[str, Hold] = {}
         self.poll_tasks = []
         self.save_scheduled = False
         self.debug = debug
         self.restore_acquired = restore_acquired
+        self.hold_grace = hold_grace
 
         self.lock = asyncio.Lock()
         self.exporters: dict[str, ExporterSession] = {}
@@ -244,6 +267,9 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
         self.load()
 
         self.loop = asyncio.get_running_loop()
+        # restored holds wait for their clients to resume them
+        for placename, hold in self.holds.items():
+            self._detach_hold(placename, hold)
         for name in ["save", "sync_resources", "schedule"]:
             step_func = getattr(self, f"_poll_step_{name}")
             task = self.loop.create_task(self.poll(step_func), name=f"coordinator-poll-{name}")
@@ -299,6 +325,8 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
                 snapshots["resources"] = copy.deepcopy(self._get_resources())
         with warn_if_slow("create places snapshot", level=logging.DEBUG):
             snapshots["places"] = copy.deepcopy(self._get_places())
+        if self.restore_acquired:
+            snapshots["holds"] = {name: {"token": hold.token} for name, hold in self.holds.items()}
 
         def save_sync(snapshots):
             dumped = {}
@@ -335,6 +363,21 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
         logging.info("loaded %s place(s)", len(self.places))
         if self.restore_acquired:
             logging.info("restored %s acquired place(s)", restored)
+            self._load_holds()
+
+    def _load_holds(self):
+        self.holds = {}
+        try:
+            with open("holds.yaml") as f:
+                holds = yaml.load(f.read()) or {}
+        except FileNotFoundError:
+            return
+        for placename, config in holds.items():
+            place = self.places.get(placename)
+            if place is None or not place.acquired:
+                continue
+            self.holds[placename] = Hold(config["token"])
+        logging.info("restored %s hold(s)", len(self.holds))
 
     @staticmethod
     def _restore_acquired(place, acquired, acquired_resources, allowed):
@@ -417,11 +460,45 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
         finally:
             try:
                 session = self.clients.pop(peer)
+                for placename, hold in self.holds.items():
+                    if hold.session is session:
+                        self._detach_hold(placename, hold)
                 running_request_task.cancel()
                 await running_request_task
                 logging.debug("client aborted %s, cancelled: %s", session, context.cancelled())
             except KeyError:
                 logging.info("Never received startup from peer %s that disconnected", peer)
+
+    def _detach_hold(self, placename, hold):
+        """Start the grace period of a hold whose client session has ended."""
+        hold.session = None
+        hold.cancel_release()
+        logging.info("hold of place %s lost its client, releasing it in %s seconds", placename, self.hold_grace)
+        hold.release_task = self.loop.create_task(
+            self._release_detached_hold(placename, hold), name=f"release-hold-{placename}"
+        )
+
+    async def _release_detached_hold(self, placename, hold):
+        await asyncio.sleep(self.hold_grace)
+        async with self.lock:
+            if self.holds.get(placename) is not hold or hold.session is not None:
+                return  # released or resumed in the meantime
+            hold.release_task = None
+            place = self.places.get(placename)
+            if place is None or not place.acquired:
+                del self.holds[placename]
+                return
+            logging.info("releasing place %s, its holder did not return", placename)
+            try:
+                await self._release_place(place)
+            except CoordinatorError:
+                logging.exception("failed to release place %s after its holder disconnected", placename)
+                self._detach_hold(placename, hold)  # try again later
+
+    def _drop_hold(self, placename):
+        hold = self.holds.pop(placename, None)
+        if hold is not None:
+            hold.cancel_release()
 
     def _add_default_place(self, name):
         if name in self.places:
@@ -627,6 +704,7 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
             await context.abort(grpc.StatusCode.ALREADY_EXISTS, f"Place {name} does not exist")
         logging.debug("Deleting %s", name)
         del self.places[name]
+        self._drop_hold(name)
         msg = labgrid_coordinator_pb2.ClientOutMessage()
         msg.updates.add().del_place = name
         for client in self.clients.values():
@@ -1015,6 +1093,7 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
         place.reservation = None
         place.acquired = None
         place.allowed = set()
+        self._drop_hold(place.name)
         place.touch()
         self.reservation_place_cooldowns[place.name] = time.monotonic() + self.reservation_retry_cooldown
         self._publish_place(place)
@@ -1034,6 +1113,28 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
             place = self.places[name]
         except KeyError:
             await context.abort(grpc.StatusCode.INVALID_ARGUMENT, f"Place {name} does not exist")
+        client_session = None
+        if request.release_on_disconnect or request.HasField("hold_token"):
+            client_session = self.clients.get(peer)
+            if client_session is None:
+                await context.abort(
+                    grpc.StatusCode.FAILED_PRECONDITION,
+                    f"Peer {peer} has no client stream to bind the place {name} to",
+                )
+        if request.HasField("hold_token"):
+            hold = self.holds.get(name)
+            if (
+                hold is None
+                or place.acquired != username
+                or not hmac.compare_digest(hold.token.encode(), request.hold_token.encode())
+            ):
+                await context.abort(
+                    grpc.StatusCode.FAILED_PRECONDITION, f"Place {name} is no longer held by {username}"
+                )
+            hold.cancel_release()
+            hold.session = client_session
+            print(f"{place.name}: hold resumed by {place.acquired}")
+            return labgrid_coordinator_pb2.AcquirePlaceResponse(hold_token=hold.token)
         if place.acquired:
             await context.abort(grpc.StatusCode.FAILED_PRECONDITION, f"Place {name} is already acquired")
         if place.reservation:
@@ -1041,8 +1142,6 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
             if not res.owner == username:
                 await context.abort(grpc.StatusCode.PERMISSION_DENIED, f"Place {name} was not reserved for {username}")
 
-        # FIXME use the session object instead? or something else which
-        # survives disconnecting clients?
         place.acquired = username
         resources = []
         for _, session in sorted(self.exporters.items()):
@@ -1070,11 +1169,16 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
                 grpc.StatusCode.FAILED_PRECONDITION,
                 message,
             )
+        self._drop_hold(name)
+        response = labgrid_coordinator_pb2.AcquirePlaceResponse()
+        if request.release_on_disconnect:
+            hold = self.holds[name] = Hold(secrets.token_urlsafe(16), client_session)
+            response.hold_token = hold.token
         place.touch()
         self._publish_place(place)
         self.schedule_reservations()
         print(f"{place.name}: place acquired by {place.acquired}")
-        return labgrid_coordinator_pb2.AcquirePlaceResponse()
+        return response
 
     @add_identity
     @locked
@@ -1099,22 +1203,32 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
             releaser_identity = ""
 
         try:
-            await self._release_resources(place, place.acquired_resources, releaser_identity=releaser_identity)
+            await self._release_place(place, releaser_identity=releaser_identity)
         except CoordinatorError as e:
-            place.touch()
-            self._publish_place(place)
             message = f"Failed to release resources for place {name}"
             if str(e):
                 message += f": {e}"
             await context.abort(grpc.StatusCode.FAILED_PRECONDITION, message)
 
+        return labgrid_coordinator_pb2.ReleasePlaceResponse()
+
+    async def _release_place(self, place, *, releaser_identity=""):
+        assert self.lock.locked()
+
+        try:
+            await self._release_resources(place, place.acquired_resources, releaser_identity=releaser_identity)
+        except CoordinatorError:
+            place.touch()
+            self._publish_place(place)
+            raise
+
         place.acquired = None
         place.allowed = set()
+        self._drop_hold(place.name)
         place.touch()
         self._publish_place(place)
         self.schedule_reservations()
         print(f"{place.name}: place released")
-        return labgrid_coordinator_pb2.ReleasePlaceResponse()
 
     async def share_place(self, placename, user, context, *, identity):
         peer = context.peer()
@@ -1449,7 +1563,9 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
         return labgrid_coordinator_pb2.ListReservationsResponse(reservations=reservations)
 
 
-async def serve(listen, cleanup, server_credentials=None, debug=False, restore_acquired=False) -> None:
+async def serve(
+    listen, cleanup, server_credentials=None, debug=False, restore_acquired=False, hold_grace=60.0
+) -> None:
     asyncio.current_task().set_name("coordinator-serve")
     # It seems since https://github.com/grpc/grpc/pull/34647, the
     # ping_timeout_ms default of 60 seconds overrides keepalive_timeout_ms,
@@ -1467,7 +1583,7 @@ async def serve(listen, cleanup, server_credentials=None, debug=False, restore_a
     server = grpc.aio.server(
         options=channel_options,
     )
-    coordinator = Coordinator(debug=debug, restore_acquired=restore_acquired)
+    coordinator = Coordinator(debug=debug, restore_acquired=restore_acquired, hold_grace=hold_grace)
     labgrid_coordinator_pb2_grpc.add_CoordinatorServicer_to_server(coordinator, server)
     # enable reflection for use with grpcurl
     reflection.enable_server_reflection(
@@ -1561,6 +1677,14 @@ def main():
         default=False,
         help="keep places acquired across a coordinator restart (by default, a restart releases all places)",
     )
+    parser.add_argument(
+        "--hold-grace",
+        metavar="SECONDS",
+        type=float,
+        default=60.0,
+        help="how long a place acquired with 'acquire --hold' stays acquired after its client disconnected "
+        "(default: %(default)s)",
+    )
     parser.add_argument("--pystuck", action="store_true", help="enable pystuck")
     parser.add_argument(
         "--pystuck-port", metavar="PORT", type=int, default=6666, help="use a different pystuck port than 6666"
@@ -1597,6 +1721,7 @@ def main():
                 server_credentials,
                 debug=args.debug,
                 restore_acquired=args.restore_acquired,
+                hold_grace=args.hold_grace,
             )
         )
     finally:

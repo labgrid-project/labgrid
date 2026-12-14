@@ -311,9 +311,17 @@ message DeletePlaceMatchResponse {
 
 message AcquirePlaceRequest {
   string placename = 1;
+  // release the place when the client's ClientStream ends without a release
+  // (and the hold is not resumed within the coordinator's grace period)
+  bool release_on_disconnect = 2;
+  // resume a hold with the token from an earlier AcquirePlaceResponse
+  optional string hold_token = 3;
 };
 
 message AcquirePlaceResponse {
+  // set if the place is released on disconnect, used to resume the hold
+  // from a new connection
+  string hold_token = 1;
 };
 
 message ReleasePlaceRequest {

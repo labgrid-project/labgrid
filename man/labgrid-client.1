@@ -104,7 +104,7 @@ acquire a place
 .INDENT 3.5
 .sp
 .EX
-usage: labgrid\-client acquire|lock [\-\-allow\-unmatched]
+usage: labgrid\-client acquire|lock [\-\-allow\-unmatched] [\-\-hold]
 .EE
 .UNINDENT
 .UNINDENT
@@ -112,6 +112,11 @@ usage: labgrid\-client acquire|lock [\-\-allow\-unmatched]
 .TP
 .B \-\-allow\-unmatched
 allow missing resources for matches when locking the place
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-hold
+keep running and release the place on exit; the coordinator also releases it if this client dies or loses its connection
 .UNINDENT
 .SS labgrid\-client adb
 .sp

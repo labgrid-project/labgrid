@@ -70,6 +70,10 @@ will suffer from performance overhead)
 keep places acquired across a restart of the coordinator, see
 ACQUIRED PLACES ACROSS RESTARTS
 .TP
+.BI \-\-hold\-grace \ SECONDS
+how long a place acquired with \fBlabgrid\-client acquire \-\-hold\fP stays
+acquired after its client disconnected, defaults to 60 seconds
+.TP
 .B  \-\-pystuck
 enable pystuck \%<https://\:github\:.com/\:alonho/\:pystuck> for debugging
 .TP
@@ -90,6 +94,11 @@ resources for their places again, as it does when an exporter restarts.
 Until then, \fBlabgrid\-client show\fP lists them as orphaned resources.
 Reservations are not stored, so a place acquired through a reservation stays
 acquired, but without its reservation.
+.sp
+Places acquired with \fBlabgrid\-client acquire \-\-hold\fP are restored as well.
+Their tokens are stored in \fBholds.yaml\fP\&.
+The coordinator releases such a place if its client does not resume the hold
+within the grace period (\fB\-\-hold\-grace\fP) after the start.
 .sp
 The coordinator saves its state at most 15 seconds after a change and when it
 is stopped with SIGINT or SIGTERM.

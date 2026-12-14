@@ -381,14 +381,20 @@ class DeletePlaceMatchResponse(_message.Message):
     def __init__(self) -> None: ...
 
 class AcquirePlaceRequest(_message.Message):
-    __slots__ = ("placename",)
+    __slots__ = ("placename", "release_on_disconnect", "hold_token")
     PLACENAME_FIELD_NUMBER: _ClassVar[int]
+    RELEASE_ON_DISCONNECT_FIELD_NUMBER: _ClassVar[int]
+    HOLD_TOKEN_FIELD_NUMBER: _ClassVar[int]
     placename: str
-    def __init__(self, placename: _Optional[str] = ...) -> None: ...
+    release_on_disconnect: bool
+    hold_token: str
+    def __init__(self, placename: _Optional[str] = ..., release_on_disconnect: bool = ..., hold_token: _Optional[str] = ...) -> None: ...
 
 class AcquirePlaceResponse(_message.Message):
-    __slots__ = ()
-    def __init__(self) -> None: ...
+    __slots__ = ("hold_token",)
+    HOLD_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    hold_token: str
+    def __init__(self, hold_token: _Optional[str] = ...) -> None: ...
 
 class ReleasePlaceRequest(_message.Message):
     __slots__ = ("placename", "fromuser")

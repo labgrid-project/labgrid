@@ -38,6 +38,9 @@ OPTIONS
 --restore-acquired
     keep places acquired across a restart of the coordinator, see
     `ACQUIRED PLACES ACROSS RESTARTS`_
+--hold-grace SECONDS
+    how long a place acquired with ``labgrid-client acquire --hold`` stays
+    acquired after its client disconnected, defaults to 60 seconds
 --pystuck
     enable `pystuck <https://github.com/alonho/pystuck>`_ for debugging
 --pystuck-port PORT
@@ -58,6 +61,11 @@ resources for their places again, as it does when an exporter restarts.
 Until then, ``labgrid-client show`` lists them as orphaned resources.
 Reservations are not stored, so a place acquired through a reservation stays
 acquired, but without its reservation.
+
+Places acquired with ``labgrid-client acquire --hold`` are restored as well.
+Their tokens are stored in ``holds.yaml``.
+The coordinator releases such a place if its client does not resume the hold
+within the grace period (``--hold-grace``) after the start.
 
 The coordinator saves its state at most 15 seconds after a change and when it
 is stopped with SIGINT or SIGTERM.

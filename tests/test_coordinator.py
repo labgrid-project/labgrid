@@ -39,6 +39,7 @@ def make_coordinator_with_fake_exporter(
     coordinator = Coordinator.__new__(Coordinator)
     coordinator.lock = asyncio.Lock()
     coordinator.clients = {}
+    coordinator.holds = {}
     coordinator.exporters = {
         "peer": SimpleNamespace(
             name="testhost",
@@ -596,6 +597,7 @@ def make_coordinator_with_reserved_place():
     coordinator.exporters = {}
     coordinator.places = {}
     coordinator.reservations = {}
+    coordinator.holds = {}
     coordinator.save_scheduled = False
     coordinator.reservation_retry_cooldown = 60.0
     coordinator.reservation_place_cooldowns = {}
@@ -981,3 +983,155 @@ def test_coordinator_restore_acquired_resources(tmpdir):
         assert resource.orphaned
         assert resource.acquired == "test"
         assert restored.as_pb2().acquired_resources == ["/".join(path)]
+
+
+def acquire_held(stub, name="test", **kwargs):
+    request = labgrid_coordinator_pb2.AcquirePlaceRequest(placename=name, release_on_disconnect=True, **kwargs)
+    return stub.AcquirePlace(request).hold_token
+
+
+def wait_for_release(stub, name="test", timeout=10.0):
+    deadline = monotonic() + timeout
+    while get_place(stub, name).acquired:
+        assert monotonic() < deadline, f"place {name} was not released"
+        sleep(0.1)
+
+
+@pytest.fixture
+def hold_coordinator(coordinator):
+    restart_coordinator(coordinator, "--hold-grace 1")
+    return coordinator
+
+
+def test_coordinator_hold_released_on_disconnect(hold_coordinator):
+    client = ClientConnection()
+    client.stub.CreatePlace(labgrid_coordinator_pb2.CreatePlaceRequest(name="test"))
+    assert acquire_held(client.stub)
+    client.close()
+
+    other = ClientConnection("otherclient")
+    try:
+        wait_for_release(other.stub)
+    finally:
+        other.close()
+
+
+def test_coordinator_plain_acquire_survives_disconnect(hold_coordinator):
+    client = ClientConnection()
+    client.stub.CreatePlace(labgrid_coordinator_pb2.CreatePlaceRequest(name="test"))
+    res = client.stub.AcquirePlace(labgrid_coordinator_pb2.AcquirePlaceRequest(placename="test"))
+    assert not res.hold_token
+    client.close()
+
+    other = ClientConnection("otherclient")
+    try:
+        sleep(2)
+        assert get_place(other.stub).acquired == "testclient"
+    finally:
+        other.close()
+
+
+def test_coordinator_hold_resumed(hold_coordinator):
+    client = ClientConnection()
+    client.stub.CreatePlace(labgrid_coordinator_pb2.CreatePlaceRequest(name="test"))
+    token = acquire_held(client.stub)
+    client.close()
+
+    client = ClientConnection()
+    try:
+        assert acquire_held(client.stub, hold_token=token) == token
+        sleep(2)
+        assert get_place(client.stub).acquired == "testclient"
+        client.stub.ReleasePlace(labgrid_coordinator_pb2.ReleasePlaceRequest(placename="test"))
+    finally:
+        client.close()
+
+
+def test_coordinator_hold_resume_refused(hold_coordinator):
+    client = ClientConnection()
+    client.stub.CreatePlace(labgrid_coordinator_pb2.CreatePlaceRequest(name="test"))
+    token = acquire_held(client.stub)
+    client.close()
+
+    # another user cannot take over the hold, even with its token
+    other = ClientConnection("otherclient")
+    try:
+        with pytest.raises(grpc.RpcError) as excinfo:
+            acquire_held(other.stub, hold_token=token)
+        assert excinfo.value.code() == grpc.StatusCode.FAILED_PRECONDITION
+    finally:
+        other.close()
+
+    client = ClientConnection()
+    try:
+        with pytest.raises(grpc.RpcError) as excinfo:
+            acquire_held(client.stub, hold_token="wrong")
+        assert excinfo.value.code() == grpc.StatusCode.FAILED_PRECONDITION
+
+        # once released, the hold cannot be resumed
+        wait_for_release(client.stub)
+        with pytest.raises(grpc.RpcError) as excinfo:
+            acquire_held(client.stub, hold_token=token)
+        assert excinfo.value.code() == grpc.StatusCode.FAILED_PRECONDITION
+    finally:
+        client.close()
+
+
+def test_coordinator_hold_needs_client_stream(hold_coordinator):
+    client = ClientConnection()
+    client.stub.CreatePlace(labgrid_coordinator_pb2.CreatePlaceRequest(name="test"))
+    client.close()
+
+    channel = grpc.insecure_channel("127.0.0.1:20408")
+    try:
+        stub = labgrid_coordinator_pb2_grpc.CoordinatorStub(channel)
+        with pytest.raises(grpc.RpcError) as excinfo:
+            stub.AcquirePlace(
+                labgrid_coordinator_pb2.AcquirePlaceRequest(placename="test", release_on_disconnect=True),
+                metadata=(("x-lg-hostname", "testhost"), ("x-lg-name", "testuser")),
+            )
+        assert excinfo.value.code() == grpc.StatusCode.FAILED_PRECONDITION
+        assert not get_place(stub).acquired
+    finally:
+        channel.close()
+
+
+def test_coordinator_hold_reacquired_by_plain_acquire(hold_coordinator):
+    """A hold released and acquired again without --hold must not be released by
+    the disconnect of the first holder."""
+    client = ClientConnection()
+    client.stub.CreatePlace(labgrid_coordinator_pb2.CreatePlaceRequest(name="test"))
+    acquire_held(client.stub)
+    client.stub.ReleasePlace(labgrid_coordinator_pb2.ReleasePlaceRequest(placename="test"))
+    client.stub.AcquirePlace(labgrid_coordinator_pb2.AcquirePlaceRequest(placename="test"))
+    client.close()
+
+    other = ClientConnection("otherclient")
+    try:
+        sleep(2)
+        assert get_place(other.stub).acquired == "testclient"
+    finally:
+        other.close()
+
+
+@pytest.mark.parametrize("resume", [False, True], ids=["not-resumed", "resumed"])
+def test_coordinator_hold_across_restart(coordinator, resume):
+    restart_coordinator(coordinator, "--restore-acquired --hold-grace 3")
+    client = ClientConnection()
+    client.stub.CreatePlace(labgrid_coordinator_pb2.CreatePlaceRequest(name="test"))
+    token = acquire_held(client.stub)
+    client.close()
+
+    restart_coordinator(coordinator)
+
+    client = ClientConnection()
+    try:
+        assert get_place(client.stub).acquired == "testclient"
+        if resume:
+            assert acquire_held(client.stub, hold_token=token) == token
+            sleep(4)
+            assert get_place(client.stub).acquired == "testclient"
+        else:
+            wait_for_release(client.stub)
+    finally:
+        client.close()

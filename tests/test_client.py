@@ -1,4 +1,5 @@
 import os
+import signal
 import re
 import sys
 import textwrap
@@ -878,6 +879,94 @@ def wait_until(predicate, timeout=30.0):
     while not predicate():
         assert time.monotonic() < deadline, "timed out"
         time.sleep(0.5)
+
+
+def spawn_hold(place_name="test"):
+    spawn = pexpect.spawn(f'{sys.executable} -m labgrid.remote.client -p {place_name} acquire --hold')
+    spawn.expect(f"acquired place {place_name}")
+    spawn.expect("holding place")
+    return spawn
+
+
+@pytest.mark.parametrize("end", ["sigint", "sigterm", "eof"])
+def test_place_acquire_hold(place, end):
+    spawn = spawn_hold()
+    try:
+        assert place_acquired_by() is not None
+        if end == "sigint":
+            spawn.sendintr()
+        elif end == "sigterm":
+            spawn.kill(signal.SIGTERM)
+        else:
+            spawn.sendeof()
+        spawn.expect("released place test")
+        spawn.expect(pexpect.EOF)
+        spawn.close()
+        assert spawn.exitstatus == 0, spawn.before.strip()
+        assert place_acquired_by() is None
+    finally:
+        spawn.close(force=True)
+
+
+def test_place_acquire_hold_stdin_devnull(place):
+    """A stdin which cannot be watched does not end the hold."""
+    spawn = pexpect.spawn(
+        "/bin/sh", ["-c", f"exec {sys.executable} -m labgrid.remote.client -p test acquire --hold < /dev/null"]
+    )
+    try:
+        spawn.expect("holding place")
+        time.sleep(1)
+        assert spawn.isalive()
+        assert place_acquired_by() is not None
+        spawn.kill(signal.SIGTERM)
+        spawn.expect("released place test")
+        spawn.expect(pexpect.EOF)
+    finally:
+        spawn.close(force=True)
+
+
+def test_place_acquire_hold_killed(coordinator, place):
+    coordinator.stop()
+    coordinator.args = "--hold-grace 1"
+    coordinator.start()
+
+    spawn = spawn_hold()
+    spawn.kill(signal.SIGKILL)
+    spawn.close(force=True)
+    wait_until(lambda: place_acquired_by() is None, timeout=10.0)
+
+
+def test_place_acquire_hold_coordinator_restart(coordinator, place):
+    coordinator.stop()
+    coordinator.args = "--restore-acquired --hold-grace 10"
+    coordinator.start()
+
+    spawn = spawn_hold()
+    try:
+        coordinator.stop()
+        spawn.expect("connection to the coordinator lost")
+        coordinator.start()
+        spawn.expect("hold resumed", timeout=15)
+        assert place_acquired_by() is not None
+        spawn.sendintr()
+        spawn.expect("released place test")
+        spawn.expect(pexpect.EOF)
+    finally:
+        spawn.close(force=True)
+
+
+def test_place_acquire_hold_lost_on_coordinator_restart(coordinator, place):
+    """Without --restore-acquired, a restart ends the hold and the client fails."""
+    spawn = spawn_hold()
+    try:
+        coordinator.stop()
+        coordinator.start()
+        spawn.expect("Place test is no longer held", timeout=15)
+        spawn.expect(pexpect.EOF)
+        spawn.close()
+        assert spawn.exitstatus != 0
+    finally:
+        spawn.close(force=True)
 
 
 def test_place_acquired_resources_restored_on_coordinator_restart(coordinator, place, exporter):

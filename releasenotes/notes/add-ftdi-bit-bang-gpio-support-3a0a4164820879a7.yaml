@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    The new ``FTDIGPIO`` resource and `FTDIGPIODriver` allow using FTDI data-bus
+    GPIOs in bit-bang mode, supporting FT2232, FT4232H and FT232H devices.

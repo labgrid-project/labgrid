@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    A new `DigitalInputProtocol` and the `GpioDigitalInputDriver` have been
+    added, allowing sysfs GPIOs to be used as inputs.

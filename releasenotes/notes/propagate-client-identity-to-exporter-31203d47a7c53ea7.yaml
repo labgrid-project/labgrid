@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    Exporters now receive and log the identity of the client acquiring or
+    releasing their resources.

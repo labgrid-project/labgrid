@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    The agent wrapper now uses a ``labgrid-python3`` interpreter if available,
+    allowing a dedicated Python environment for labgrid agents.

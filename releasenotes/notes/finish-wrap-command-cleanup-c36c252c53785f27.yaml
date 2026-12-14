@@ -1,0 +1,7 @@
+---
+fixes:
+  - |
+    The `SigrokDriver`, `SigrokPowerDriver`, `SiSPMPowerDriver`,
+    `YKUSHPowerDriver`, `USBPowerDriver` and `RawNetworkInterfaceDriver` now
+    correctly escape shell arguments for commands executed on remote
+    exporters.

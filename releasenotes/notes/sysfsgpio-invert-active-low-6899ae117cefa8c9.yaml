@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    The `SysfsGPIO`, `MatchedSysfsGPIO` and `NetworkSysfsGPIO` resources have
+    gained an ``invert`` attribute to support active-low GPIOs.

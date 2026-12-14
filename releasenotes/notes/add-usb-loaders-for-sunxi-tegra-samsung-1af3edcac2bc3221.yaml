@@ -1,0 +1,7 @@
+---
+features:
+  - |
+    Support for Allwinner (sunxi), Tegra and Samsung USB loaders has been added
+    via the new `SunxiUSBLoader`, `TegraUSBLoader` and `SamsungUSBLoader`
+    resources and their corresponding drivers `SunxiUSBDriver`,
+    `TegraUSBDriver` and `SamsungUSBDriver`.

@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    The `SigrokDriver` has gained the blocking capture methods
+    ``capture_for_time()`` and ``capture_samples()``.

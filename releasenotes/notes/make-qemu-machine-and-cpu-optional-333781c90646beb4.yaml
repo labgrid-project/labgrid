@@ -1,0 +1,4 @@
+---
+features:
+  - |
+    The `QEMUDriver`'s ``machine`` and ``cpu`` arguments are now optional.

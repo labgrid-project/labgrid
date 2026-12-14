@@ -10,4 +10,4 @@ Release Notes
 .. release-notes::
    :unreleased-version-title: In Development
 
-.. include:: ../CHANGES.rst
+.. include:: changes-pre-26.1.rst

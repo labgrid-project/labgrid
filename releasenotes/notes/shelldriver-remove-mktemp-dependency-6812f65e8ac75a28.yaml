@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    The `ShellDriver` now falls back to ``touch`` if ``mktemp`` is not available
+    on the target.

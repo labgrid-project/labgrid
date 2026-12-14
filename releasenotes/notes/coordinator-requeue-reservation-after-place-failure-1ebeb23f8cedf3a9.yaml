@@ -1,0 +1,5 @@
+---
+fixes:
+  - |
+    Reservations are now requeued if acquiring their allocated place fails,
+    instead of staying attached to the failed place.

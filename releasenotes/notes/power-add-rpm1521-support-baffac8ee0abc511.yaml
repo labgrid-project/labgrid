@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    Support for Minuteman RPM1521 power switches has been added as a power
+    backend ``rpm1521``.

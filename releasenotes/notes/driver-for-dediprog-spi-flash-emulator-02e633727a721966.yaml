@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    Support for the Dediprog EM100-Pro SPI-flash emulator has been added via
+    the new `SFEmulator` resource and `SFEmulatorDriver`.

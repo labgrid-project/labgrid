@@ -1,0 +1,5 @@
+---
+fixes:
+  - |
+    ``BareboxDriver`` and ``UBootDriver`` now detect an idle console after the
+    first 2 s timeout instead of the second.

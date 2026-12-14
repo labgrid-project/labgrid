@@ -2112,7 +2112,7 @@ def get_parser(auto_doc_mode=False) -> "argparse.ArgumentParser | AutoProgramArg
         "--tls",
         action="store_true",
         default=os.environ.get("LG_COORDINATOR_TLS", "").strip().lower() in {"1", "true"},
-        help="enable TLS gRPC channel",
+        help="enable TLS gRPC channel (default: enabled if env variable LG_COORDINATOR_TLS is 'true' or '1')",
     )
     parser.add_argument(
         "--cacert",
@@ -2139,9 +2139,19 @@ def get_parser(auto_doc_mode=False) -> "argparse.ArgumentParser | AutoProgramArg
         help="strategy state to force into before switching to desired state",
     )
     parser.add_argument(
-        "-d", "--debug", action="store_true", default=False, help="enable debug mode (show python tracebacks)"
+        "-d",
+        "--debug",
+        action="store_true",
+        default=False,
+        help="enable debug mode (show python tracebacks and debug log messages)",
     )
-    parser.add_argument("-v", "--verbose", action="count", default=0)
+    parser.add_argument(
+        "-v",
+        "--verbose",
+        action="count",
+        default=0,
+        help="increase verbosity: -v for info messages, -vv also for console output, -vvv for debug messages",
+    )
     parser.add_argument("-P", "--proxy", type=str, help="proxy connections via given ssh host")
     parser.set_defaults(needs_resources=True)
     subparsers = parser.add_subparsers(

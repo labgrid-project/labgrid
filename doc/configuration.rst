@@ -2337,6 +2337,34 @@ Arguments:
   - extra_options (list or str): optional, extra options required for the SSH connection, e.g.
     defining host key algorithms
 
+Additionally, ``labgrid-client sshfs`` uses this driver to mount paths via
+sshfs. A leading ``:`` marks the remote side, in the same way as sshfs
+itself does:
+
+.. code-block:: bash
+
+  # mount a directory from the target on the local machine
+  $ labgrid-client -p example sshfs :/path/on/target /mnt/local --mount
+
+  # export a local directory to the target (reverse mount)
+  $ labgrid-client -p example sshfs /path/local :/mnt/on/target --mount
+
+Without ``--mount`` the mount runs in the foreground and the client blocks
+until it is interrupted (CTRL-C), using the driver's shared SSH connection.
+
+With ``--mount`` the mount is put into the background and outlives the
+client, so the place stays usable for further commands. It is removed
+again by ``labgrid-client sshfs --unmount <mountpoint>``.
+
+Reverse mounts always run in the background: sshfs is executed on the
+target and mounts the client's SSH server through a reverse port forward,
+so only the client-to-target SSH direction needs to be routable. This
+requires an sshd running on the client host, the target able to
+authenticate to it (e.g. via an SSH key) and sshfs installed on the target.
+The forwarded port changes on every mount and sshfs runs without a
+terminal, so unknown host keys of the client are silently accepted on
+first use (StrictHostKeyChecking=accept-new).
+
 UBootDriver
 ~~~~~~~~~~~
 A :any:`UBootDriver` interfaces with a U-Boot bootloader via a

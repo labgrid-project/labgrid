@@ -2,9 +2,13 @@
 import argparse
 import logging
 import asyncio
+import math
+import os
 import traceback
+import uuid
+from datetime import UTC, datetime
 from enum import Enum
-from functools import wraps
+from functools import cached_property, wraps
 import time
 from contextlib import contextmanager
 import copy
@@ -20,6 +24,7 @@ from yaml import YAMLError
 
 from labgrid.remote.identity import ClientIdentity, infer_peer_identity
 
+from .audit import AuditLogger
 from .common import (
     ResourceEntry,
     ResourceMatch,
@@ -53,6 +58,24 @@ class Action(Enum):
     ADD = 0
     DEL = 1
     UPD = 2
+
+
+class CoordinatorEvent(Enum):
+    PLACE_ACQUIRED = ("place.acquired", "{subject}: place acquired by {user}")
+    PLACE_RELEASED = ("place.released", "{subject}: place released")
+    PLACE_RELEASED_SKIPPED = ("place.released_skipped", "{subject}: place release skipped")
+    RESERVATION_CREATED = ("reservation.create", "{subject}: reservation created by {user}")
+    RESERVATION_CANCELLED = ("reservation.cancel", "{subject}: reservation cancelled by {user}")
+    RESERVATION_REFRESHED = ("reservation.refresh", "{subject}: reservation refreshed by {user}")
+
+    def __new__(cls, event_name, success_message):
+        member = object.__new__(cls)
+        member._value_ = event_name
+        member.success_message = success_message
+        return member
+
+    def format_success_message(self, subject, user):
+        return self.success_message.format(subject=subject, user=user)
 
 
 @attr.s(init=False, eq=False)
@@ -196,6 +219,44 @@ def add_identity(func):
     return wrapper
 
 
+def _log_event(event, get_subject_and_log_fields):
+    """Record the outcome of an RPC while the coordinator lock is held."""
+
+    def decorator(func):
+        @wraps(func)
+        async def wrapper(self, request, context, *, identity):
+            user = identity.id if identity else getattr(self.clients.get(context.peer()), "name", "")
+            subject, fields = get_subject_and_log_fields(self, request)
+            self.audit.begin_rpc(event, subject, user=user, fields=fields)
+            try:
+                response = await func(self, request, context, identity=identity)
+            except BaseException:
+                self.audit.finish_rpc_failure()
+                raise
+            self.audit.finish_rpc_success()
+            return response
+
+        return wrapper
+
+    return decorator
+
+
+def log_place_event(event):
+    def get_subject_and_log_fields(coordinator, request):
+        return request.placename, {"place.name": request.placename}
+
+    return _log_event(event, get_subject_and_log_fields)
+
+
+def log_reservation_event(event):
+    def get_subject_and_log_fields(coordinator, request):
+        reservation_id = getattr(request, "token", None) or getattr(request, "reservation_id", None)
+        reservation = coordinator.reservations.get(reservation_id)
+        return "reservation", {"reservation": reservation} if reservation is not None else {}
+
+    return _log_event(event, get_subject_and_log_fields)
+
+
 class ExporterCommand:
     def __init__(self, request) -> None:
         self.request = request
@@ -228,12 +289,24 @@ class ExporterError(CoordinatorError):
 
 
 class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
-    def __init__(self, *, debug=False) -> None:
+    @cached_property
+    def audit(self) -> AuditLogger:
+        return AuditLogger()
+
+    def __init__(self, *, debug=False, audit: AuditLogger | None = None) -> None:
         self.places: dict[str, Place] = {}
         self.reservations = {}
         self.poll_tasks = []
         self.save_scheduled = False
         self.debug = debug
+        if audit is not None:
+            self.audit = audit
+        try:
+            self.snapshot_interval = float(os.environ.get("LG_COORDINATOR_SNAPSHOT_INTERVAL", 300.0))
+        except ValueError as e:
+            raise ValueError("LG_COORDINATOR_SNAPSHOT_INTERVAL must be a valid float") from e
+        if not math.isfinite(self.snapshot_interval) or self.snapshot_interval <= 0:
+            raise ValueError("LG_COORDINATOR_SNAPSHOT_INTERVAL must be finite and > 0")
 
         self.lock = asyncio.Lock()
         self.exporters: dict[str, ExporterSession] = {}
@@ -247,6 +320,7 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
             step_func = getattr(self, f"_poll_step_{name}")
             task = self.loop.create_task(self.poll(step_func), name=f"coordinator-poll-{name}")
             self.poll_tasks.append(task)
+        self.poll_tasks.append(self.loop.create_task(self._snapshot_loop(), name="coordinator-snapshot"))
 
     async def _poll_step_save(self):
         # save changes
@@ -285,6 +359,56 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
         for session in self.exporters.values():
             result[session.name] = session.get_resources()
         return result
+
+    async def _snapshot_loop(self):
+        while not self.loop.is_closed():
+            try:
+                self._capture_and_emit_snapshot()
+            except Exception:  # pylint: disable=broad-except
+                logging.exception("failed to capture coordinator snapshot")
+            await asyncio.sleep(self.snapshot_interval)
+
+    def _capture_and_emit_snapshot(self):
+        """Log a detached snapshot of places and connected exporters."""
+        with warn_if_slow("create places snapshot", level=logging.DEBUG):
+            places = []
+            for name, data in sorted(copy.deepcopy(self._get_places()).items()):
+                reserved = bool(data.pop("reservation", None))
+                places.append({"place": name, "reserved": reserved, "data": data})
+
+        with warn_if_slow("create resources snapshot", level=logging.DEBUG):
+            resources = []
+            by_exporter = copy.deepcopy(self._get_resources())
+            for exporter, groups in sorted(by_exporter.items()):
+                for group, entries in sorted(groups.items()):
+                    for name, data in sorted(entries.items()):
+                        resources.append(
+                            {
+                                "exporter": exporter,
+                                "group": group,
+                                "class": data.get("cls"),
+                                "resource": name,
+                                "data": data,
+                            }
+                        )
+
+        logging.getLogger("coordinator.snapshot").info(
+            "coordinator snapshot complete",
+            extra={
+                "event.name": "snapshot.complete",
+                "snapshot_id": str(uuid.uuid4()),
+                "snapshot_timestamp": datetime.now(UTC).isoformat(),
+                "authority": "coordinator-current-state",
+                "coverage": "places-and-connected-exporters",
+                "item_count": len(places) + len(resources),
+                "place_count": len(places),
+                "resource_count": len(resources),
+                "exporter_count": len(by_exporter),
+                "exporters": sorted(by_exporter),
+                "places": places,
+                "resources": resources,
+            },
+        )
 
     async def save(self):
         logging.debug("Running Save")
@@ -1003,6 +1127,7 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
 
     @add_identity
     @locked
+    @log_place_event(CoordinatorEvent.PLACE_ACQUIRED)
     async def AcquirePlace(self, request, context, *, identity):
         peer = context.peer()
         name = request.placename
@@ -1010,17 +1135,21 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
             username = infer_peer_identity(self.clients, context, identity)
         except KeyError:
             await context.abort(grpc.StatusCode.FAILED_PRECONDITION, f"Peer {peer} does not have a valid session")
-        print(request)
 
         try:
             place = self.places[name]
         except KeyError:
             await context.abort(grpc.StatusCode.INVALID_ARGUMENT, f"Place {name} does not exist")
+        self.audit.update_rpc(**{"owner.id": username})
+        if place.reservation and place.reservation in self.reservations:
+            self.audit.update_rpc(reservation=self.reservations[place.reservation])
         if place.acquired:
+            self.audit.update_rpc(error_category="already_acquired")
             await context.abort(grpc.StatusCode.FAILED_PRECONDITION, f"Place {name} is already acquired")
         if place.reservation:
             res = self.reservations[place.reservation]
             if not res.owner == username:
+                self.audit.update_rpc(error_category="reservation_owner_mismatch")
                 await context.abort(grpc.StatusCode.PERMISSION_DENIED, f"Place {name} was not reserved for {username}")
 
         # FIXME use the session object instead? or something else which
@@ -1036,6 +1165,7 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
         try:
             await self._acquire_resources(place, resources)
         except CoordinatorError as e:
+            self.audit.update_rpc(error_category="resource_acquisition")
             reservation_returned = bool(place.reservation)
             if reservation_returned:
                 self._return_reservation_after_place_failure(place)
@@ -1056,14 +1186,14 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
         self._publish_place(place)
         self.save_later()
         self.schedule_reservations()
-        print(f"{place.name}: place acquired by {place.acquired}")
+        self.audit.update_rpc(**{"resource.keys": [list(resource.path) for resource in place.acquired_resources]})
         return labgrid_coordinator_pb2.AcquirePlaceResponse()
 
     @add_identity
     @locked
+    @log_place_event(CoordinatorEvent.PLACE_RELEASED)
     async def ReleasePlace(self, request, context, *, identity):
         name = request.placename
-        print(request)
         fromuser = request.fromuser if request.HasField("fromuser") else None
         try:
             place = self.places[name]
@@ -1071,9 +1201,11 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
             await context.abort(grpc.StatusCode.INVALID_ARGUMENT, f"Place {name} does not exist")
         if not place.acquired:
             if fromuser:
+                self.audit.update_rpc(event=CoordinatorEvent.PLACE_RELEASED_SKIPPED)
                 return labgrid_coordinator_pb2.ReleasePlaceResponse()
             await context.abort(grpc.StatusCode.FAILED_PRECONDITION, f"Place {name} is not acquired")
         if fromuser and place.acquired != fromuser:
+            self.audit.update_rpc(event=CoordinatorEvent.PLACE_RELEASED_SKIPPED)
             return labgrid_coordinator_pb2.ReleasePlaceResponse()
 
         try:
@@ -1081,9 +1213,29 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
         except KeyError:
             releaser_identity = ""
 
+        fields = {
+            "place.name": place.name,
+            "owner.id": place.acquired,
+            "resource.keys": [list(resource.path) for resource in place.acquired_resources],
+        }
+        if place.reservation and place.reservation in self.reservations:
+            fields["reservation"] = self.reservations[place.reservation]
+        self.audit.update_rpc(**fields)
+        operation_id = self.audit.operation_id()
         try:
             await self._release_resources(place, place.acquired_resources, releaser_identity=releaser_identity)
-        except CoordinatorError as e:
+        except Exception as e:
+            self.audit.update_rpc(error_category="resource_release")
+            self.audit.emit(
+                "place release failed",
+                "place.release.failure",
+                outcome="failure",
+                operation_id=operation_id,
+                error_category="resource_release",
+                **fields,
+            )
+            if not isinstance(e, CoordinatorError):
+                raise
             place.touch()
             self._publish_place(place)
             self.save_later()
@@ -1097,8 +1249,8 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
         place.touch()
         self._publish_place(place)
         self.save_later()
+        self.audit.emit("place released", "place.release.success", operation_id=operation_id, **fields)
         self.schedule_reservations()
-        print(f"{place.name}: place released")
         return labgrid_coordinator_pb2.ReleasePlaceResponse()
 
     async def share_place(self, placename, user, context, *, identity):
@@ -1247,6 +1399,14 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
                     resources.append(serialised)
         return labgrid_coordinator_pb2.ListPlaceResourcesResponse(resources=resources)
 
+    def _audit_reservation_state(self, res):
+        self.audit.emit(
+            f"reservation for {res.owner} is now {res.state.name}",
+            "reservation.state_changed",
+            reservation=res,
+            **{"user.id": res.owner, "reservation.state": res.state.name},
+        )
+
     def schedule_reservations(self):
         # The primary information is stored in the reservations and the places
         # only have a copy for convenience.
@@ -1268,10 +1428,15 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
                 res.state = ReservationState.expired
                 res.allocations.clear()
                 res.refresh()
-                print(f"reservation ({res.owner}/{res.id}) is now {res.state.name}")
+                self._audit_reservation_state(res)
             else:
                 del self.reservations[res.id]
-                print(f"removed {res.state.name} reservation ({res.owner}/{res.id})")
+                self.audit.emit(
+                    f"removed {res.state.name} reservation for {res.owner}",
+                    "reservation.removed",
+                    reservation=res,
+                    **{"user.id": res.owner, "reservation.state": res.state.name},
+                )
 
         # check which places are already allocated and handle state transitions
         allocated_places = set()
@@ -1285,7 +1450,7 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
                         res.state = ReservationState.invalid
                         res.allocations.clear()
                         res.refresh(300)
-                        print(f"reservation ({res.owner}/{res.id}) is now {res.state.name}")
+                        self._audit_reservation_state(res)
                         break
                     if place.acquired is not None:
                         acquired_places.add(name)
@@ -1295,12 +1460,12 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
                 # an allocated place was acquired
                 res.state = ReservationState.acquired
                 res.refresh()
-                print(f"reservation ({res.owner}/{res.id}) is now {res.state.name}")
+                self._audit_reservation_state(res)
             if not acquired_places and res.state is ReservationState.acquired:
                 # all allocated places were released
                 res.state = ReservationState.allocated
                 res.refresh()
-                print(f"reservation ({res.owner}/{res.id}) is now {res.state.name}")
+                self._audit_reservation_state(res)
 
         # check which places are available for allocation
         available_places = set()
@@ -1338,7 +1503,12 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
             res.allocations = {"main": [place_name]}
             res.state = ReservationState.allocated
             res.refresh()
-            print(f"reservation ({res.owner}/{res.id}) is now {res.state.name}")
+            self.audit.emit(
+                f"reservation for {res.owner} allocated to {place_name}",
+                "reservation.allocation",
+                reservation=res,
+                **{"owner.id": res.owner, "place.name": place_name, "reservation.state": res.state.name},
+            )
 
         # update reservation property of each place and notify
         old_map = {}
@@ -1361,8 +1531,19 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
             if old_map.get(name) != new_map.get(name):
                 self._publish_place(self.places[name])
 
+    def _audit_rpc_reservation(self, reservation):
+        self.audit.update_rpc(
+            reservation=reservation,
+            **{
+                "owner.id": reservation.owner,
+                "reservation.state": reservation.state.name,
+                "effective_expiry": reservation.timeout,
+            },
+        )
+
     @add_identity
     @locked
+    @log_reservation_event(CoordinatorEvent.RESERVATION_CREATED)
     async def CreateReservation(self, request: labgrid_coordinator_pb2.CreateReservationRequest, context, *, identity):
         peer = context.peer()
 
@@ -1387,15 +1568,21 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
         res = Reservation(owner=owner, prio=request.prio, filters=fltrs)
         self.reservations[res.id] = res
         self.schedule_reservations()
+        self._audit_rpc_reservation(res)
         return labgrid_coordinator_pb2.CreateReservationResponse(reservation=res.as_pb2())
 
+    @add_identity
     @locked
-    async def CancelReservation(self, request: labgrid_coordinator_pb2.CancelReservationRequest, context):
+    @log_reservation_event(CoordinatorEvent.RESERVATION_CANCELLED)
+    async def CancelReservation(self, request: labgrid_coordinator_pb2.CancelReservationRequest, context, *, identity):
         reservation_id = request.token
         if not isinstance(reservation_id, str) or not reservation_id:
-            await context.abort(grpc.StatusCode.INVALID_ARGUMENT, f"Invalid id {reservation_id}")
+            self.audit.update_rpc(error_category="invalid_reservation")
+            await context.abort(grpc.StatusCode.INVALID_ARGUMENT, "Invalid reservation")
         if reservation_id not in self.reservations:
-            await context.abort(grpc.StatusCode.FAILED_PRECONDITION, f"Reservation {reservation_id} does not exist")
+            self.audit.update_rpc(error_category="reservation_not_found")
+            await context.abort(grpc.StatusCode.FAILED_PRECONDITION, "Reservation does not exist")
+        self._audit_rpc_reservation(self.reservations[reservation_id])
         del self.reservations[reservation_id]
         self.schedule_reservations()
         return labgrid_coordinator_pb2.CancelReservationResponse()
@@ -1404,6 +1591,7 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
         try:
             res = self.reservations[reservation_id]
         except KeyError:
+            self.audit.update_rpc(error_category="reservation_not_found")
             await context.abort(grpc.StatusCode.FAILED_PRECONDITION, f"Reservation {reservation_id} does not exist")
         if res.state in (ReservationState.waiting, ReservationState.allocated):
             res.refresh()
@@ -1415,10 +1603,14 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
         res = await self.refresh_reservation(request.token, context)
         return labgrid_coordinator_pb2.PollReservationResponse(reservation=res.as_pb2())
 
+    @add_identity
     @locked
-    async def RefreshReservation(self, request: labgrid_coordinator_pb2.RefreshReservationRequest, context):
-        logging.debug("RefreshReservation reservation_id=%s", request.reservation_id)
+    @log_reservation_event(CoordinatorEvent.RESERVATION_REFRESHED)
+    async def RefreshReservation(
+        self, request: labgrid_coordinator_pb2.RefreshReservationRequest, context, *, identity
+    ):
         res = await self.refresh_reservation(request.reservation_id, context)
+        self._audit_rpc_reservation(res)
         return labgrid_coordinator_pb2.RefreshReservationResponse(reservation=res.as_pb2())
 
     @locked

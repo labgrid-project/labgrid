@@ -48,6 +48,7 @@ class ModuleProxy:
 class AgentWrapper:
     def __init__(self, host=None):
         self.agent = None
+        self.host = host
         self.loaded = {}
         self.logger = logging.getLogger(f"ResourceExport({host})")
         self.fdpass = None
@@ -150,7 +151,8 @@ class AgentWrapper:
         with open(filename, "r") as source_fd:
             source = source_fd.read()
 
-        self.call("load", name, source)
+        # a local agent runs the very same file, so let it use the real filename
+        self.call("load", name, source, filename if self.host is None else None)
 
         proxy = ModuleProxy(self, name)
         self.loaded[name] = proxy

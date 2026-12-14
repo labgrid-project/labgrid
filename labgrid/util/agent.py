@@ -53,9 +53,9 @@ class Agent:
         assert name not in self.methods
         self.methods[name] = func
 
-    def load(self, name, source):
+    def load(self, name, source, filename=None):
         module = types.ModuleType(name)
-        exec(compile(source, f'<loaded {name}>', 'exec'), module.__dict__)
+        exec(compile(source, filename or f'<loaded {name}>', 'exec'), module.__dict__)
         for k, v in module.methods.items():  # pylint: disable=no-member
             self.register(f'{name}.{k}', v)
 

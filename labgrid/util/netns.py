@@ -68,6 +68,9 @@ class NSSocket(socket.socket):
         err, ret = self.__netns.socket_call(self.__sockid, func, py2s(args), py2s(kwargs))
         if err != 0:
             raise OSError(*err)
+
+        # Unpickling untrusted data is generally unsafe. This is safe ONLY because "socket_call" is
+        # always issued against the local agent whose output is trusted.
         return s2py(ret)
 
     def close(self):

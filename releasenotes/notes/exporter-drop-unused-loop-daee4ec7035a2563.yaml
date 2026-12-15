@@ -1,0 +1,5 @@
+---
+fixes:
+  - |
+    The exporter no longer creates an unused event loop. pystuck now inspects
+    the correct exporter event loop.

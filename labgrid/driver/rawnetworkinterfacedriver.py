@@ -93,10 +93,12 @@ class RawNetworkInterfaceDriver(Driver):
 
     def _get_state(self):
         """Returns the bound interface's operstate."""
-        if_state = self.iface.extra.get("state")
+        # works only for remote resources
+        if_state = getattr(self.iface, "extra", {}).get("state")
         if if_state:
             return if_state
 
+        # fallback
         cmd = ["cat", f"/sys/class/net/{self.iface.ifname}/operstate"]
         output = processwrapper.check_wrapped_output(self.iface, cmd, loglevel=logging.DEBUG).decode("ascii")
         if_state = output.strip()

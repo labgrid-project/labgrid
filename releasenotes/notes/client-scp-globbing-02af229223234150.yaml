@@ -1,0 +1,7 @@
+---
+features:
+  - |
+    ``labgrid-client scp`` now accepts multiple source paths and expands glob
+    patterns (``*``, ``?``, ``[seq]``) in them locally, e.g.
+    ``labgrid-client scp '*.txt' :/tmp/logs/``. Patterns in ``:``-prefixed
+    remote paths are passed through to scp unchanged.

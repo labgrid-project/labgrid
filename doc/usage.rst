@@ -962,3 +962,22 @@ like this:
   $ labgrid-client -p example allow sirius/john
 
 To remove the allow it is currently necessary to unlock and lock the place.
+
+File transfer globbing
+^^^^^^^^^^^^^^^^^^^^^^
+
+The ``scp`` command of the labgrid client accepts multiple source paths and
+expands glob patterns (``*``, ``?`` and ``[seq]``) in them:
+
+.. code-block:: bash
+
+  $ labgrid-client -p example scp '*.txt' :/tmp/logs/
+
+The expansion happens on the local machine, so patterns should be quoted to
+keep the invoking shell from expanding them before the client sees them.
+If a pattern matches nothing, it is passed to scp unchanged and scp reports
+the error.
+Patterns inside ``:``-prefixed (remote) paths are not expanded locally, they
+are passed to scp and resolved on the target.
+Files are transferred one by one, so the destination must be a directory on
+the receiving side when more than one file is transferred.

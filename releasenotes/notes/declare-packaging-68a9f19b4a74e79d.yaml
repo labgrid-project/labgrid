@@ -1,0 +1,6 @@
+---
+fixes:
+  - |
+    ``packaging`` is now declared as a dependency of the ``kasa`` extra. The
+    tapo power backend imports it, but it was previously only present
+    transitively via ``pytest``.

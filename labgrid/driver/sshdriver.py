@@ -222,9 +222,9 @@ class SSHDriver(CommandMixin, Driver, CommandProtocol, FileTransferProtocol, Por
     def on_deactivate(self):
         assert not self._processes, "Deactivating while a command process is running is not allowed"
         try:
-            self._stop_keepalive()
-        finally:
             self._cleanup_own_master()
+        finally:
+            self._stop_keepalive()
 
     @property
     def skip_deactivate_on_export(self):

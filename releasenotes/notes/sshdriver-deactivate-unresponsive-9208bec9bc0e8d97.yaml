@@ -1,0 +1,5 @@
+---
+fixes:
+  - |
+    Deactivating the ``SSHDriver`` no longer blocks for up to 60 s if the
+    target stopped responding in the meantime.

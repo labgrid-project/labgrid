@@ -137,6 +137,7 @@ testpaths = [
     "labgrid",
 ]
 addopts = "-p no:labgrid"
+asyncio_default_fixture_loop_scope = "function"
 
 [tool.pylint.imports]
 ignored-modules = ["gi"]

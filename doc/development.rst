@@ -160,6 +160,25 @@ The minimum requirement is a call to :code:`super().__attrs_post_init__()`.
 All that's left now is to implement the functionality described by the used
 protocol, by using the API of the bound drivers and resources.
 
+Programmable Power Supplies
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Simple power drivers only implement :any:`PowerProtocol` (``on``, ``off``,
+``cycle`` and ``get``). Programmable power supplies can additionally report
+measured output values and configure their voltage and current limits. For
+the :any:`NetworkPowerDriver`, these are dispatched to optional backend
+functions, in addition to the usual ``power_set`` and ``power_get``:
+
+- ``power_show()`` returns a dict with the measured ``voltage``, ``amps``
+  and ``watts`` as well as the configured ``v_limit`` and ``a_limit``.
+- ``power_voltage()`` sets the output voltage.
+- ``power_amps()`` sets the output current limit.
+
+A backend that does not provide these functions (see
+``labgrid/driver/power/siglent.py`` for a reference implementation) raises
+``NotImplementedError`` from the corresponding driver methods ``show()``,
+``voltage()`` and ``amps()``.
+
 Writing a Resource
 -------------------
 

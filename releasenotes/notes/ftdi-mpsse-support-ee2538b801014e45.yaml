@@ -1,0 +1,7 @@
+---
+features:
+  - |
+    The new ``FTDIMPSSE`` resource and ``FTDIMPSSEDriver`` allow using FTDI
+    devices in MPSSE mode for EEPROM dumps and I2C access (``i2cdetect`` and
+    ``i2ctransfer``), executed by a pyftdi agent on the exporter.
+    The pyftdi dependency is available via the new ``ftdi`` pip extra.

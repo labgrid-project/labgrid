@@ -493,6 +493,17 @@ class NetworkFTDIGPIO(RemoteUSBResource):
 
 @target_factory.reg_resource
 @attr.s(eq=False)
+class NetworkFTDIMPSSE(RemoteUSBResource):
+    """The NetworkFTDIMPSSE describes a remotely accessible FTDI MPSSE interface"""
+
+    serial = attr.ib(default=None, validator=attr.validators.optional(attr.validators.instance_of(str)))
+
+    def __attrs_post_init__(self):
+        self.timeout = 10.0
+        super().__attrs_post_init__()
+
+@target_factory.reg_resource
+@attr.s(eq=False)
 class NetworkSysfsGPIO(NetworkResource, ManagedResource):
     manager_cls = RemotePlaceManager
 

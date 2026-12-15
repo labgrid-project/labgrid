@@ -1,0 +1,11 @@
+---
+features:
+  - |
+    ``labgrid-client sshfs`` learned to mount daemonized and in both
+    directions. ``--mount`` puts the mount into the background so it
+    outlives the client and the place stays usable; ``--unmount`` removes
+    such a mount again. A leading ``:`` marks the remote side, so
+    ``sshfs /local/path :/path/on/target --mount`` exports a local
+    directory to the target: sshfs runs there against a reverse port
+    forward back to the client's SSH server, no extra routability or
+    manual sshfs invocation on the target is needed.

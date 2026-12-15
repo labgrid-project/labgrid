@@ -659,6 +659,33 @@ NetworkFTDIGPIO
 A :any:`NetworkFTDIGPIO` describes an `FTDIGPIO`_ resource available on a
 remote computer.
 
+FTDIMPSSE
++++++++++
+An :any:`FTDIMPSSE` resource describes an FTDI device used in MPSSE mode,
+for example as an I2C master or to access the EEPROM attached to the device.
+
+Supported devices are FT2232C/D Dual UART/FIFO ICs (``0403:6010``) and FT4232H
+Quad UART/MPSSE ICs (``0403:6011``).
+The resource matches the USB device as a whole; the interface used for each
+operation is selected by the `FTDIMPSSEDriver`_.
+
+.. code-block:: yaml
+
+   FTDIMPSSE:
+     match:
+       ID_SERIAL_SHORT: 'A'
+
+Arguments:
+  - match (dict): key and value pairs for a udev match, see `udev Matching`_
+
+Used by:
+  - `FTDIMPSSEDriver`_
+
+NetworkFTDIMPSSE
+++++++++++++++++
+A :any:`NetworkFTDIMPSSE` describes an `FTDIMPSSE`_ resource available on a
+remote computer.
+
 HttpDigitalOutput
 +++++++++++++++++
 An :any:`HttpDigitalOutput` resource describes a generic digital output that
@@ -2920,6 +2947,41 @@ Implements:
 
 Arguments:
   - None
+
+FTDIMPSSEDriver
+~~~~~~~~~~~~~~~
+The :any:`FTDIMPSSEDriver` provides `pyftdi <https://pypi.org/project/pyftdi/>`_-based
+utilities for an FTDI device in MPSSE mode, using the first interface for
+EEPROM access and the second interface as I2C master.
+All operations are executed by an agent on the exporter side, so the
+``pyftdi`` package is only needed there, install with
+``pip install labgrid[ftdi]``.
+
+Binds to:
+  port:
+    - `FTDIMPSSE`_
+    - `NetworkFTDIMPSSE`_
+
+.. code-block:: yaml
+
+   FTDIMPSSEDriver:
+     ftdichip: '2232h'
+
+Arguments:
+  - ftdichip (str, default="2232h"): FTDI chip of the connected device, one of
+    ``2232``, ``2232h`` or ``4232h``
+  - mask (int, optional): bit mask of the FTDI GPIO context lines used to
+    drive the I2C bus (e.g. a bus mux). Defaults to the wiring of the selected
+    chip
+  - val (int, optional): value written to the masked context lines. Defaults
+    to the wiring of the selected chip
+
+The driver can be used from the command line with the ``ftdi`` client
+subcommand::
+
+   labgrid-client ftdi dump-eeprom
+   labgrid-client ftdi i2cdetect
+   labgrid-client ftdi i2ctransfer 0x50 w1 0x00 r2
 
 SerialPortDigitalOutputDriver
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

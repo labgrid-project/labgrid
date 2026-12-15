@@ -1,0 +1,11 @@
+---
+features:
+  - |
+    The ``power`` command of labgrid-client gained ``show`` and ``config``
+    actions to read the measured voltage, current and power and to configure
+    the voltage and current limits of programmable power supplies.
+    Currently only the siglent power backend supports this.
+upgrade:
+  - |
+    The siglent power backend now uses pyvisa instead of the unmaintained
+    vxi11 module to talk to the device.

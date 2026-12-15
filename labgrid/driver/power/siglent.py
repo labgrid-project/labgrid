@@ -41,9 +41,16 @@ def power_show(host, port, index):
     with _get_psu(host) as psu:
         v_measured = psu.query(f"MEAS:VOLT? CH{index}")
         a_measured = psu.query(f"MEAS:CURR? CH{index}")
+        w_measured = psu.query(f"MEAS:POWE? CH{index}")
         v_set = psu.query(f"CH{index}:VOLT?")
         a_set = psu.query(f"CH{index}:CURR?")
-    return {"voltage": float(v_measured), "amps": float(a_measured), "v_limit": float(v_set), "a_limit": float(a_set)}
+    return {
+        "voltage": float(v_measured),
+        "amps": float(a_measured),
+        "watts": float(w_measured),
+        "v_limit": float(v_set),
+        "a_limit": float(a_set),
+    }
 
 
 def power_voltage(host, port, index, voltage):

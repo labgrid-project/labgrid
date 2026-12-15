@@ -310,7 +310,8 @@ the configured limits (shown in square brackets):
 
 The power value is read directly from the device rather than being computed from
 voltage times current, so it stays accurate even though those two values are
-sampled at slightly different times.
+sampled at slightly different times. On models that do not measure power
+directly, the power value is simply omitted from the output.
 
 Library
 -------

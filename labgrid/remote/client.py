@@ -1071,11 +1071,10 @@ class ClientSession:
                 res = drv.show()
             except NotImplementedError as e:
                 raise UserError(str(e)) from e
-            print(
-                f"Voltage: {res['voltage']}V [{res['v_limit']}V], "
-                f"Current: {res['amps']}A [{res['a_limit']}A], "
-                f"Power: {res['watts']}W"
-            )
+            line = f"Voltage: {res['voltage']}V [{res['v_limit']}V], Current: {res['amps']}A [{res['a_limit']}A]"
+            if res.get("watts") is not None:
+                line += f", Power: {res['watts']}W"
+            print(line)
             return
 
         res = getattr(drv, action)()

@@ -4609,28 +4609,6 @@ available which can be used for e.g. SSH access.
 Reporters
 ---------
 
-StepReporter
-~~~~~~~~~~~~
-.. warning::
-    The StepReporter is deprecated, use the `StepLogger`_ instead.
-
-The :any:`StepReporter` outputs individual labgrid steps to ``STDOUT``.
-
-.. doctest::
-
-    >>> from labgrid import StepReporter
-    >>> StepReporter.start()
-
-The Reporter can be stopped with a call to the stop function:
-
-.. doctest::
-
-    >>> from labgrid import StepReporter
-    >>> StepReporter.stop()
-
-Stopping the StepReporter if it has not been started will raise an
-AssertionError, as will starting an already started StepReporter.
-
 ConsoleLoggingReporter
 ~~~~~~~~~~~~~~~~~~~~~~
 The :any:`ConsoleLoggingReporter` outputs read calls from the console transports into

@@ -1,0 +1,4 @@
+---
+upgrade:
+  - |
+    The since v24.0 deprecated ``StepReporter`` has been removed.

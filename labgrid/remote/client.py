@@ -1046,6 +1046,37 @@ class ClientSession:
             raise UserError("target has no compatible resource available")
         if delay is not None:
             drv.delay = delay
+
+        if action == "config":
+            if not hasattr(drv, "voltage"):
+                raise UserError(f"{type(drv).__name__} does not support power config")
+            if self.args.voltage is None and self.args.amps is None:
+                raise UserError("Option config requires --voltage <float> and/or --amps <float>")
+
+            try:
+                if self.args.voltage is not None:
+                    drv.voltage(self.args.voltage)
+                    print(f"set voltage to {self.args.voltage}V")
+                if self.args.amps is not None:
+                    drv.amps(self.args.amps)
+                    print(f"set amps to {self.args.amps}A")
+            except NotImplementedError as e:
+                raise UserError(str(e)) from e
+            return
+
+        if action == "show":
+            if not hasattr(drv, "show"):
+                raise UserError(f"{type(drv).__name__} does not support power show")
+            try:
+                res = drv.show()
+            except NotImplementedError as e:
+                raise UserError(str(e)) from e
+            line = f"Voltage: {res['voltage']}V [{res['v_limit']}V], Current: {res['amps']}A [{res['a_limit']}A]"
+            if res.get("watts") is not None:
+                line += f", Power: {res['watts']}W"
+            print(line)
+            return
+
         res = getattr(drv, action)()
         if action == "get":
             print(f"power{' ' + name if name else ''} for place {place.name} is {'on' if res else 'off'}")
@@ -2268,10 +2299,12 @@ def get_parser(auto_doc_mode=False) -> "argparse.ArgumentParser | AutoProgramArg
     subparser.set_defaults(func=ClientSession.print_env)
 
     subparser = subparsers.add_parser("power", aliases=("pw",), help="change (or get) a place's power status")
-    subparser.add_argument("action", choices=["on", "off", "cycle", "get"])
+    subparser.add_argument("action", choices=["on", "off", "cycle", "get", "show", "config"])
     subparser.add_argument(
         "-t", "--delay", type=float, default=None, help="wait time in seconds between off and on during cycle"
     )
+    subparser.add_argument("-v", "--voltage", type=float, default=None, help="voltage value to be configured")
+    subparser.add_argument("-a", "--amps", type=float, default=None, help="amps value to be configured")
     subparser.add_argument("--name", "-n", help="optional resource name")
     subparser.set_defaults(func=ClientSession.power)
 

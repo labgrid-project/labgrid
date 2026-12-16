@@ -233,6 +233,27 @@ class NetworkPowerDriver(Driver, PowerResetMixin, PowerProtocol):
     def get(self):
         return self.backend.power_get(self._host, self._port, self.port.index)
 
+    @Driver.check_active
+    @step()
+    def show(self):
+        if not hasattr(self.backend, "power_show"):
+            raise NotImplementedError(f"'{self.port.model}' power backend does not support show")
+        return self.backend.power_show(self._host, self._port, self.port.index)
+
+    @Driver.check_active
+    @step(args=['voltage'])
+    def voltage(self, voltage):
+        if not hasattr(self.backend, "power_voltage"):
+            raise NotImplementedError(f"'{self.port.model}' power backend does not support voltage config")
+        return self.backend.power_voltage(self._host, self._port, self.port.index, voltage)
+
+    @Driver.check_active
+    @step(args=['amps'])
+    def amps(self, amps):
+        if not hasattr(self.backend, "power_amps"):
+            raise NotImplementedError(f"'{self.port.model}' power backend does not support current config")
+        return self.backend.power_amps(self._host, self._port, self.port.index, amps)
+
 @target_factory.reg_driver
 @attr.s(eq=False)
 class DigitalOutputPowerDriver(Driver, PowerResetMixin, PowerProtocol):

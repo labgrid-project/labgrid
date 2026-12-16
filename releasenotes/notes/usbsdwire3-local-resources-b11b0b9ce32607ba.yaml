@@ -1,0 +1,6 @@
+---
+fixes:
+  - |
+    The ``USBSDWire3Driver`` can now be used with local ``USBSDWire3Device``
+    resources. Previously, creating the driver failed if the device was not
+    present yet.

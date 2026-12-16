@@ -29,9 +29,15 @@ class USBSDWire3Driver(Driver):
             self.tool = self.target.env.config.get_tool("sdwire")
         else:
             self.tool = "sdwire"
+        self.control_serial = None
+
+    def on_activate(self):
         if self.mux.control_serial is None:
             raise ExecutionError("USBSDWire3Driver requires 'control_serial' to be set in the resource")
         self.control_serial = self.match_control_serial()
+
+    def on_deactivate(self):
+        self.control_serial = None
 
     @Driver.check_active
     @step(title="sdmux_set", args=["mode"])

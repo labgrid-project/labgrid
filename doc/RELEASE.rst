@@ -30,7 +30,7 @@ If you're happy with it, push it:
 
 .. code-block:: bash
 
-    git push upstream $VERSION
+    git push origin $VERSION
 
 The CI should take care of the rest.
 Make sure it succeeds and the new release is available on PyPi.
@@ -44,7 +44,7 @@ If this is not a ``MICRO`` release, push a new stable branch
 .. code-block:: bash
 
     git checkout -b stable-26.1 v26.1
-    git push upstream stable-26.1
+    git push origin stable-26.1
 
 Then add the release notes of the new stable branch to ``doc/changes.rst`` on
 master, directly below the first ``.. release-notes::`` directive:

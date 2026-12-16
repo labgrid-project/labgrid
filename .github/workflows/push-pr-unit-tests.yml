@@ -9,7 +9,7 @@ on:
 
 jobs:
   push-pr-unit-tests:
-    name: unit tests
+    name: "Push: Python Version"
     strategy:
       fail-fast: false
       matrix:

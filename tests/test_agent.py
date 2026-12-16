@@ -104,6 +104,15 @@ def test_error(subprocess_mock):
     with pytest.raises(AgentError):
         aw.test()
 
+def test_close_after_agent_exited(subprocess_mock):
+    aw = AgentWrapper('localhost')
+    agent = aw.agent
+    agent.kill()
+    agent.wait()
+    aw.close()
+    assert aw.agent is None
+    assert agent.stdin.closed
+
 def test_module(subprocess_mock):
     aw = AgentWrapper('localhost')
     dummy = aw.load('dummy')

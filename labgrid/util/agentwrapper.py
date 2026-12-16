@@ -161,13 +161,15 @@ class AgentWrapper:
     def close(self):
         if self.agent is None:
             return
+        agent, self.agent = self.agent, None
         request = {
             "close": True,
         }
         request = json.dumps(request)
         request = request.encode("ASCII")
-        self.agent.stdin.write(request + b"\n")
-        self.agent.stdin.flush()
-        self.agent.wait()
-        self.agent.communicate()
-        self.agent = None
+        try:
+            agent.stdin.write(request + b"\n")
+            agent.stdin.flush()
+        except BrokenPipeError:
+            pass
+        agent.communicate()

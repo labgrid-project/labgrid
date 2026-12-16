@@ -9,7 +9,7 @@ The ``MICRO`` number for stable releases starts at 1.
 
 - `Milestones <https://github.com/labgrid-project/labgrid/milestones>`_
 - `Fixes <https://github.com/labgrid-project/labgrid/pulls?q=label%3Afix>`_
-- `Fixes for stable <https://github.com/labgrid-project/labgrid/issues?q=label%3A%22fix+for+stable%22>`_
+- `Fixes for stable <https://github.com/labgrid-project/labgrid/pulls?q=is%3Apr+label%3A%22pick+to+stable%22>`_
 
 2. Create a tag
 ===============

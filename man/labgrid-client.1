@@ -748,14 +748,14 @@ transfer file via scp
 .INDENT 3.5
 .sp
 .EX
-usage: labgrid\-client scp [\-\-name NAME] src dst
+usage: labgrid\-client scp [\-\-name NAME] src [src ...] dst
 .EE
 .UNINDENT
 .UNINDENT
 .INDENT 0.0
 .TP
 .B src
-source path (use :dir/file for remote side)
+source path(s), glob patterns are expanded locally (use :dir/file for remote side)
 .UNINDENT
 .INDENT 0.0
 .TP

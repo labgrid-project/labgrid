@@ -100,6 +100,100 @@ def test_get_ssh_no_username(target, mocker):
     session._get_driver_or_new.assert_called_once_with(target, "SSHDriver", name=None)
     assert result is driver
 
+@pytest.fixture
+def scp_session(mocker):
+    from labgrid.remote.client import ClientSession
+
+    def make(src, dst):
+        session = object.__new__(ClientSession)
+        session.args = type("Args", (), {"src": src, "dst": dst})()
+        drv = mocker.MagicMock()
+        drv.scp.return_value = 0
+        session._get_ssh = mocker.Mock(return_value=drv)
+        return session, drv
+
+    return make
+
+def test_scp_single_file(scp_session, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "plain.txt").touch()
+
+    session, drv = scp_session(["plain.txt"], ":/tmp/")
+    session.scp()
+
+    drv.scp.assert_called_once_with(src="plain.txt", dst=":/tmp/")
+
+def test_scp_glob_expands_sorted(scp_session, tmp_path, monkeypatch, mocker):
+    monkeypatch.chdir(tmp_path)
+    for name in ["b.txt", "a.txt", "c.log"]:
+        (tmp_path / name).touch()
+
+    session, drv = scp_session(["*.txt"], ":/tmp/")
+    session.scp()
+
+    assert drv.scp.call_args_list == [
+        mocker.call(src="a.txt", dst=":/tmp/"),
+        mocker.call(src="b.txt", dst=":/tmp/"),
+    ]
+
+def test_scp_question_and_class_patterns(scp_session, tmp_path, monkeypatch, mocker):
+    monkeypatch.chdir(tmp_path)
+    for name in ["f1.txt", "f2.txt", "ff.txt", "a.log", "b.log"]:
+        (tmp_path / name).touch()
+
+    session, drv = scp_session(["f?.txt", "[ab].log"], "/dst")
+    session.scp()
+
+    assert drv.scp.call_args_list == [
+        mocker.call(src="f1.txt", dst="/dst"),
+        mocker.call(src="f2.txt", dst="/dst"),
+        mocker.call(src="ff.txt", dst="/dst"),
+        mocker.call(src="a.log", dst="/dst"),
+        mocker.call(src="b.log", dst="/dst"),
+    ]
+
+def test_scp_no_match_passes_through(scp_session, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+
+    session, drv = scp_session(["nomatch-*.txt"], ":/tmp/")
+    session.scp()
+
+    drv.scp.assert_called_once_with(src="nomatch-*.txt", dst=":/tmp/")
+
+def test_scp_multiple_sources(scp_session, tmp_path, monkeypatch, mocker):
+    monkeypatch.chdir(tmp_path)
+    for name in ["a.txt", "b.txt"]:
+        (tmp_path / name).touch()
+
+    session, drv = scp_session(["a.txt", "*.txt", ":/remote/x.log"], "/dst")
+    session.scp()
+
+    assert drv.scp.call_args_list == [
+        mocker.call(src="a.txt", dst="/dst"),
+        mocker.call(src="a.txt", dst="/dst"),
+        mocker.call(src="b.txt", dst="/dst"),
+        mocker.call(src=":/remote/x.log", dst="/dst"),
+    ]
+
+def test_scp_remote_pattern_untouched(scp_session, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+
+    session, drv = scp_session([":/tmp/*.log"], "/dst")
+    session.scp()
+
+    drv.scp.assert_called_once_with(src=":/tmp/*.log", dst="/dst")
+
+def test_scp_error(scp_session, tmp_path, monkeypatch):
+    from labgrid.remote.client import InteractiveCommandError
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "plain.txt").touch()
+
+    session, drv = scp_session(["plain.txt"], ":/tmp/")
+    drv.scp.return_value = 1
+    with pytest.raises(InteractiveCommandError, match="scp error"):
+        session.scp()
+
 def test_place_show(place):
     with pexpect.spawn(f'{sys.executable} -m labgrid.remote.client -p test show') as spawn:
         spawn.expect("Place 'test':")

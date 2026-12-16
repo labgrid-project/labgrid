@@ -322,7 +322,6 @@ class TestNetworkPowerDriver:
         import labgrid.driver.power.digitalloggers_restapi
         import labgrid.driver.power.eth008
         import labgrid.driver.power.gude
-        import labgrid.driver.power.gude8210
         import labgrid.driver.power.gude24
         import labgrid.driver.power.netio
         import labgrid.driver.power.netio_kshell
@@ -339,6 +338,7 @@ class TestNetworkPowerDriver:
     def test_import_backend_eaton(self):
         pytest.importorskip("pysnmp")
         import labgrid.driver.power.eaton
+        import labgrid.driver.power.gude8210
 
     def test_import_backend_tplink(self):
         pytest.importorskip("kasa")

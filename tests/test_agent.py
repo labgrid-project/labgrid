@@ -176,6 +176,14 @@ def test_local_fdpass():
         assert fdpath.startswith("/memfd:test_fd")
 
 
+def test_local_close_fdpass():
+    aw = AgentWrapper(None)
+    fdpass = aw.fdpass
+    aw.close()
+    assert aw.fdpass is None
+    assert fdpass.fileno() == -1
+
+
 @pytest.mark.parametrize('module_name', [
     'deditec_relais8',
     'sysfsgpio',

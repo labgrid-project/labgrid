@@ -171,6 +171,9 @@ class AgentWrapper:
         """Wait for the agent process to exit and forget about it."""
         agent, self.agent = self.agent, None
         agent.communicate()
+        if self.fdpass is not None:
+            self.fdpass.close()
+            self.fdpass = None
         return agent.returncode
 
     def close(self):

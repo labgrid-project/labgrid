@@ -104,6 +104,8 @@ class AgentWrapper:
         self.close()
 
     def call(self, method, *args, **kwargs):
+        if self.agent is None:
+            raise AgentError(f"agent for {self._describe_host()} is closed")
         request = {
             "method": method,
             "args": args,
@@ -111,9 +113,15 @@ class AgentWrapper:
         }
         request = json.dumps(request)
         request = request.encode("ASCII")
-        self.agent.stdin.write(request + b"\n")
-        self.agent.stdin.flush()
-        response = self.agent.stdout.readline()
+        try:
+            self.agent.stdin.write(request + b"\n")
+            self.agent.stdin.flush()
+            response = self.agent.stdout.readline()
+        except BrokenPipeError:
+            response = b""
+        if not response:
+            returncode = self._reap()
+            raise AgentError(f"agent for {self._describe_host()} exited unexpectedly (exit code {returncode})")
         response = response.decode("ASCII")
         response = json.loads(response)
         if "result" in response:
@@ -133,9 +141,7 @@ class AgentWrapper:
                 self.logger.debug(line)
             raise AgentException(e)
         elif "error" in response:
-            self.agent.wait()
-            self.agent.communicate()
-            self.agent = None
+            self._reap()
             raise AgentError(response["error"])
 
         raise AgentError(f"unknown response from agent: {response}")
@@ -158,18 +164,26 @@ class AgentWrapper:
         self.loaded[name] = proxy
         return proxy
 
+    def _describe_host(self):
+        return self.host or "local host"
+
+    def _reap(self):
+        """Wait for the agent process to exit and forget about it."""
+        agent, self.agent = self.agent, None
+        agent.communicate()
+        return agent.returncode
+
     def close(self):
         if self.agent is None:
             return
-        agent, self.agent = self.agent, None
         request = {
             "close": True,
         }
         request = json.dumps(request)
         request = request.encode("ASCII")
         try:
-            agent.stdin.write(request + b"\n")
-            agent.stdin.flush()
+            self.agent.stdin.write(request + b"\n")
+            self.agent.stdin.flush()
         except BrokenPipeError:
             pass
-        agent.communicate()
+        self._reap()

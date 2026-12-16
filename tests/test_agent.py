@@ -113,6 +113,31 @@ def test_close_after_agent_exited(subprocess_mock):
     assert aw.agent is None
     assert agent.stdin.closed
 
+def test_call_after_agent_exited(subprocess_mock):
+    aw = AgentWrapper('localhost')
+    aw.agent.kill()
+    aw.agent.wait()
+    with pytest.raises(AgentError, match='exited unexpectedly'):
+        aw.test()
+    assert aw.agent is None
+
+def test_agent_exits_during_call(tmp_path):
+    (tmp_path / 'exiting.py').write_text(
+        'import os\n'
+        'methods = {"exit": lambda: os._exit(3)}\n'
+    )
+    aw = AgentWrapper(None)
+    exiting = aw.load('exiting', path=str(tmp_path))
+    with pytest.raises(AgentError, match=r'exited unexpectedly \(exit code 3\)'):
+        exiting.exit()
+    assert aw.agent is None
+
+def test_call_after_close(subprocess_mock):
+    aw = AgentWrapper('localhost')
+    aw.close()
+    with pytest.raises(AgentError, match='is closed'):
+        aw.test()
+
 def test_module(subprocess_mock):
     aw = AgentWrapper('localhost')
     dummy = aw.load('dummy')

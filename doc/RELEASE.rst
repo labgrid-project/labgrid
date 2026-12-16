@@ -9,7 +9,7 @@ The ``MICRO`` number for stable releases starts at 1.
 
 - `Milestones <https://github.com/labgrid-project/labgrid/milestones>`_
 - `Fixes <https://github.com/labgrid-project/labgrid/pulls?q=label%3Afix>`_
-- `Fixes for stable <https://github.com/labgrid-project/labgrid/issues?q=label%3A%22fix+for+stable%22>`_
+- `Fixes for stable <https://github.com/labgrid-project/labgrid/pulls?q=is%3Apr+label%3A%22pick+to+stable%22>`_
 
 2. Create a tag
 ===============
@@ -30,7 +30,7 @@ If you're happy with it, push it:
 
 .. code-block:: bash
 
-    git push upstream $VERSION
+    git push origin $VERSION
 
 The CI should take care of the rest.
 Make sure it succeeds and the new release is available on PyPi.
@@ -44,7 +44,7 @@ If this is not a ``MICRO`` release, push a new stable branch
 .. code-block:: bash
 
     git checkout -b stable-26.1 v26.1
-    git push upstream stable-26.1
+    git push origin stable-26.1
 
 Then add the release notes of the new stable branch to ``doc/changes.rst`` on
 master, directly below the first ``.. release-notes::`` directive:
@@ -65,8 +65,14 @@ discussion for the release:
 https://github.com/labgrid-project/labgrid/releases/new
 
 The release notes of the release can be generated with reno and pandoc for
-Markdown conversion, e.g. for ``v26.1.1``:
+Markdown conversion, e.g. for ``v26.1``:
 
 .. code-block:: bash
 
-    reno -q report --branch stable-26.1 --version v26.1.1 --no-show-source | pandoc -f rst -t gfm
+    reno -q report --version v26.1 --no-show-source | pandoc -f rst -t gfm-raw_html --wrap=none
+
+Or ``v26.1.1``:
+
+.. code-block:: bash
+
+    reno -q report --branch stable-26.1 --version v26.1.1 --no-show-source | pandoc -f rst -t gfm-raw_html --wrap=none

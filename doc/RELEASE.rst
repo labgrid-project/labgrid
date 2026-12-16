@@ -65,8 +65,14 @@ discussion for the release:
 https://github.com/labgrid-project/labgrid/releases/new
 
 The release notes of the release can be generated with reno and pandoc for
-Markdown conversion, e.g. for ``v26.1.1``:
+Markdown conversion, e.g. for ``v26.1``:
 
 .. code-block:: bash
 
-    reno -q report --branch stable-26.1 --version v26.1.1 --no-show-source | pandoc -f rst -t gfm
+    reno -q report --version v26.1 --no-show-source | pandoc -f rst -t gfm-raw_html --wrap=none
+
+Or ``v26.1.1``:
+
+.. code-block:: bash
+
+    reno -q report --branch stable-26.1 --version v26.1.1 --no-show-source | pandoc -f rst -t gfm-raw_html --wrap=none

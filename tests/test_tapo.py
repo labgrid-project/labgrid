@@ -3,6 +3,8 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
+pytest.importorskip("kasa")
+
 from labgrid.driver.power.tapo import _get_credentials, power_get, power_set
 
 

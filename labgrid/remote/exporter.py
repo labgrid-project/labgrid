@@ -596,7 +596,6 @@ class USBGenericRemoteExport(USBGenericExport):
         self.data["cls"] = f"Remote{self.cls}".replace("Network", "")
 
 
-exports["AndroidFastboot"] = USBGenericExport
 exports["AndroidUSBFastboot"] = USBGenericRemoteExport
 exports["DFUDevice"] = USBGenericExport
 exports["IMXUSBLoader"] = USBGenericExport

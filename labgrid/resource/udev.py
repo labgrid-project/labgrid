@@ -445,14 +445,6 @@ class AndroidUSBFastboot(USBResource):
 
 @target_factory.reg_resource
 @attr.s(eq=False)
-class AndroidFastboot(AndroidUSBFastboot):
-    def __attrs_post_init__(self):
-        warnings.warn("AndroidFastboot is deprecated, use AndroidUSBFastboot instead",
-                      DeprecationWarning)
-        super().__attrs_post_init__()
-
-@target_factory.reg_resource
-@attr.s(eq=False)
 class DFUDevice(USBResource):
     def filter_match(self, device):
         if ':fe0102:' not in device.properties.get('ID_USB_INTERFACES', ''):

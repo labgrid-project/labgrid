@@ -998,8 +998,6 @@ AndroidUSBFastboot
 ~~~~~~~~~~~~~~~~~~
 An :any:`AndroidUSBFastboot` resource describes a USB device in the *Fastboot
 state*.
-Previously, this resource was named AndroidFastboot and this name still
-supported for backwards compatibility.
 
 .. code-block:: yaml
 
@@ -1021,8 +1019,6 @@ RemoteAndroidUSBFastboot
 ~~~~~~~~~~~~~~~~~~~~~~~~
 A :any:`RemoteAndroidUSBFastboot` describes a `AndroidUSBFastboot`_ resource
 available on a remote computer.
-Previously, this resource was named NetworkAndroidFastboot and this name is
-still supported for backwards compatibility.
 
 AndroidNetFastboot
 ~~~~~~~~~~~~~~~~~~

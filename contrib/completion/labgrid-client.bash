@@ -442,6 +442,42 @@ _labgrid_client_fastboot()
     esac
 }
 
+_labgrid_client_mcu_flash()
+{
+    local cur prev words cword
+    _init_completion || return
+
+    case "$prev" in
+    -n|--name)
+        _labgrid_complete match-names "$cur"
+        return
+        ;;
+    esac
+
+    case "$cur" in
+    -*)
+        COMPREPLY=( $(compgen -W "--name $_labgrid_shared_options" -- "$cur") )
+        ;;
+    *)
+        local args
+        _labgrid_count_args "@(-n|--name)" || return
+
+        case "$args" in
+        2)
+            COMPREPLY=( $(compgen -W "flash load erase reset" -- "$cur") )
+            ;;
+        *)
+            # images are ADDR FILE pairs: complete files on the even positions,
+            # leave the addresses to the user
+            if [ $((args % 2)) -eq 0 ]; then
+                _filedir
+            fi
+            ;;
+        esac
+        ;;
+    esac
+}
+
 _labgrid_client_flashscript()
 {
     local cur prev words cword
@@ -978,6 +1014,7 @@ _labgrid_client()
                                dfu \
                                fastboot \
                                flashscript \
+                               mcu-flash \
                                bootstrap \
                                sd-mux \
                                usb-mux \

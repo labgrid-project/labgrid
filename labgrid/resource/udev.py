@@ -959,6 +959,19 @@ class LXAUSBMux(USBResource):
 @target_factory.reg_resource
 @attr.s(eq=False)
 class USBDebugger(USBResource):
+    @property
+    def usb_serial(self):
+        """The probe's USB serial number.
+
+        Debug probe tools such as LinkServer and pyocd use this to select one
+        specific probe when several are attached to the same host.
+        """
+        device = self._get_usb_device()
+        if device:
+            return device.properties.get('ID_SERIAL_SHORT')
+
+        return None
+
     def filter_match(self, device):
         match = (device.properties.get('ID_VENDOR_ID'), device.properties.get('ID_MODEL_ID'))
 
@@ -1072,6 +1085,12 @@ class USBDebugger(USBResource):
                          ("064b", "250a"),  # Analog Devices Onboard Debug Agent
                          ("064b", "250c"),  # Analog Devices Onboard Debug Agent
                          ("064b", "250d"),  # Analog Devices Onboard Debug Agent
+                         ("1fc9", "0143"),  # NXP MCU-Link (CMSIS-DAP)
+                         ("1fc9", "0090"),  # NXP LPC-Link2 / MCU-Link
+                         ("1fc9", "0132"),  # NXP MCU-Link Pro
+                         ("1fc9", "0080"),  # NXP LPC-Link2 bootloader (DFU)
+                         ("1fc9", "0021"),  # NXP MCU-Link bootloader (DFU)
+                         ("0d28", "0204"),  # NXP LPC-Link2 / MCU-Link (DAPLink/mbed CMSIS-DAP)
                          ]:
             return False
 

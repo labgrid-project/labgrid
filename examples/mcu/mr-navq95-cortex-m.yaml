@@ -1,0 +1,60 @@
+# MR-NavQ95 Cortex-M (M7) RTOS firmware, flashed into NOR with pyOCD.
+#
+# Unlike the other MCU boards in this directory, the NavQ95 is a combined
+# compute + real-time platform:
+#
+#   * the Cortex-A Linux image goes to eMMC or SD with uuu (see the
+#     IMXUSBDriver / UUUDriver in labgrid) and must be flashed FIRST
+#   * the Cortex-M RTOS firmware goes to NOR flash with pyOCD, which is what
+#     this example covers
+#
+# The documented command is:
+#
+#   pyocd flash -t mimx95_cm7_mx25um --base-address 0x28020000 \
+#       nxp_imx95_default.mcuboot.bin -f 10m
+#
+# Notes from the NXP Robotics SDK documentation:
+#   * the i.MX95 targets are not in mainline pyOCD, so the NXP-Robotics fork is
+#     required: git clone https://github.com/NXP-Robotics/pyOCD -b pr-imx95
+#   * writing to NOR is not fully stable, so the command may need repeating.
+#     'retries' below asks the driver to do that automatically.
+#   * if it keeps failing, lower the clock from 10m to 4m.
+#   * as a fallback the image can be written through the CM33 AP with
+#     -t mimx95_cm33_mx25um while the board is in Serial Downloader mode.
+#
+# The DEBUG USB port (J10) exposes two consoles, one for the Cortex-A and one
+# for the Cortex-M, both 115200 8N1. This example binds the Cortex-M one. After
+# reboot the M7 shell is also reachable from Linux on /dev/ttynsh.
+#
+# This board does have a real supply (9-52 V on J9) but it is not switchable
+# from labgrid here, so MCUStrategy again uses a probe reset. Add a
+# NetworkPowerPort plus NetworkPowerDriver and use a power aware strategy if
+# your bench can switch it.
+targets:
+  main:
+    resources:
+      RemotePlace:
+        name: 'imx95-navq-bu01'
+    drivers:
+      SerialDriver:
+        # bind to the Cortex-M console of the DEBUG USB port
+        bindings:
+          port: 'cortex-m'
+      ShellDriver:
+        prompt: 'uart:~\$ '
+        login_prompt: ''
+        username: ''
+      PyOCDFlashDriver:
+        device: 'mimx95_cm7_mx25um'
+        frequency: '10m'
+        # NOR writes are flaky, retry as the documentation recommends
+        retries: 5
+        images:
+          - addr: '0x28020000'
+            image: 'rtos_firmware'
+      MCUStrategy: {}
+images:
+  rtos_firmware: 'bin/mr-navq95/nxp_imx95_default.mcuboot.bin'
+tools:
+  # the NXP-Robotics pyOCD fork, installed with 'python3 -m pip install .'
+  pyocd: 'pyocd'

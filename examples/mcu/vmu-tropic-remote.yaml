@@ -1,0 +1,47 @@
+# MR-VMU-Tropic (i.MX RT1064) accessed through a labgrid exporter.
+#
+# PX4/NuttX flight controller. The bootloader and the application are written
+# to the external QSPI flash with LinkServer over the MCU-Link (CMSIS-DAP)
+# probe, at fixed absolute offsets:
+#
+#   LinkServer flash MIMXRT1064xxxxA:EVK-MIMXRT1064 load \
+#       --addr 0x70000000 nxp_mr-tropic_bootloader.bin
+#   LinkServer flash MIMXRT1064xxxxA:EVK-MIMXRT1064 load \
+#       --addr 0x70020000 nxp_mr-tropic_default.bin
+#
+# The bootloader chainloads the application at 0x70020000 after reset.
+# 'LinkServer flash erase' wipes the QSPI flash for a clean re-flash; the
+# driver exposes this as the erase() method.
+#
+# This is the remote counterpart of examples/mcu/mr-mcxn-t1-oflo.yaml: the
+# console and the probe live on an exporter host, so the target binds a
+# RemotePlace.
+#
+# There is no controllable power outlet on this board, so MCUStrategy resets
+# over the probe instead of cycling power.
+targets:
+  main:
+    resources:
+      RemotePlace:
+        name: 'vmu-tropic-bu01'
+    drivers:
+      SerialDriver: {}
+      ShellDriver:
+        prompt: 'nsh> '
+        login_prompt: ''
+        username: ''
+      LinkServerDriver:
+        device: 'MIMXRT1064xxxxA:EVK-MIMXRT1064'
+        images:
+          - addr: '0x70000000'
+            image: 'bootloader'
+          - addr: '0x70020000'
+            image: 'application'
+      MCUStrategy: {}
+images:
+  # artifacts from 'west sdk download --platform tropic', which land in
+  # <west topdir>/bin/tropic/
+  bootloader: 'bin/tropic/nxp_mr-tropic_bootloader.bin'
+  application: 'bin/tropic/nxp_mr-tropic_default.bin'
+tools:
+  linkserver: 'LinkServer'

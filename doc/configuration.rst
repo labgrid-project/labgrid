@@ -1151,6 +1151,18 @@ Arguments:
 Used by:
   - `OpenOCDDriver`_
   - `OpenFPGALoaderDriver`_
+  - `LinkServerDriver`_
+  - `PyOCDFlashDriver`_
+
+.. note::
+   In addition to JTAG adapters, this resource also matches NXP MCU-Link probes,
+   which are used by `LinkServerDriver`_ and `PyOCDFlashDriver`_ to flash and
+   reset MCU targets.
+
+   The probe's USB serial number is available as ``usb_serial`` and is exported
+   to remote clients. Those drivers use it to address one specific probe when
+   several are attached to the same host, so match this resource on its
+   ``ID_SERIAL_SHORT``. See :ref:`mcu-probe-selection`.
 
 NetworkUSBDebugger
 ~~~~~~~~~~~~~~~~~~
@@ -2617,6 +2629,138 @@ Arguments:
     of the bitstream, if not specified when calling ``load()``
   - board (str): optional, the FPGA board identifier
   - frequency (int): optional, force a non-default programmer frequency in Hz
+
+LinkServerDriver
+~~~~~~~~~~~~~~~~
+A LinkServerDriver flashes, erases and resets an NXP MCU using an MCU-Link
+(CMSIS-DAP) probe driven by `NXP LinkServer
+<https://www.nxp.com/design/software/development-software/mcuxpresso-software-and-tools/linkserver-for-microcontrollers:LINKERSERVER>`_.
+This is the tool used by the NXP Robotics SDK for MR-MCXN-T1 (MCXN947) and
+MR-VMU-Tropic (i.MX RT1064).
+
+Unlike the i.MX MPU boards, these targets are not bootstrapped with ``uuu``/SDP.
+Images are written to absolute flash addresses instead, so a bootloader plus
+application layout needs one load per image::
+
+   LinkServer flash MCXN947 load --addr 0x10000000 mcuboot.bin
+   LinkServer flash MCXN947 load --addr 0x10014000 zephyr.signed.bin
+
+   LinkServer flash MIMXRT1064xxxxA:EVK-MIMXRT1064 load \
+       --addr 0x70000000 nxp_mr-tropic_bootloader.bin
+   LinkServer flash MIMXRT1064xxxxA:EVK-MIMXRT1064 load \
+       --addr 0x70020000 nxp_mr-tropic_default.bin
+
+Such boards frequently have no switchable power supply, only an OTG/serial
+console and the debug probe. ``reset()`` therefore resets the target over the
+probe, which takes the place of a power cycle (see `MCUStrategy`_).
+``erase()`` wipes the whole flash, which the SDK documents as the recovery step
+before a clean re-flash.
+
+.. note::
+   ``LinkServer flash`` has no remote mode, so it must run on the host
+   physically wired to the board. With labgrid this is the exporter, and the
+   driver runs the command there using the resource's command prefix.
+
+Binds to:
+  interface:
+    - `USBDebugger`_
+    - NetworkUSBDebugger
+
+Implements:
+  - :any:`ResetProtocol`
+
+.. code-block:: yaml
+
+   LinkServerDriver:
+     device: 'MCXN947'
+     images:
+       - addr: '0x10000000'
+         image: 'mcuboot'
+       - addr: '0x10014000'
+         image: 'signed_app'
+
+Arguments:
+  - device (str): LinkServer device name, e.g. ``MCXN947`` or
+    ``MIMXRT1064xxxxA:EVK-MIMXRT1064``
+  - images (list): images to write in order, each with an ``addr`` (absolute
+    flash address) and an ``image`` (key of the ``images`` section, or a path)
+  - probe_serial (str): optional, probe serial number; defaults to the serial of
+    the bound `USBDebugger`_ resource
+  - probe_index (int): optional, select the probe by index instead of by serial
+
+The executable is looked up as ``linkserver`` in the ``tools`` section and
+defaults to ``LinkServer``.
+
+.. _mcu-probe-selection:
+
+.. note::
+   **Selecting one probe out of several.** Exporters commonly have multiple
+   MCU-Link and J-Link probes attached. The driver therefore passes the probe's
+   USB serial number to the tool (``--probe`` for LinkServer, ``-u`` for pyOCD),
+   so each board is flashed through its own probe.
+
+   By default the serial is taken from the bound `USBDebugger`_ /
+   NetworkUSBDebugger resource, which means matching that resource on its
+   ``ID_SERIAL_SHORT`` is enough and no driver configuration is required::
+
+      USBDebugger:
+        match:
+          ID_SERIAL_SHORT: 'MCULINK-OFLO01'
+
+   Set ``probe_serial`` to override the detected value. For LinkServer,
+   ``probe_index`` selects by index instead, but indices are not stable across
+   reboots or re-plugging, so prefer the serial.
+
+PyOCDFlashDriver
+~~~~~~~~~~~~~~~~
+A PyOCDFlashDriver flashes, erases and resets a target using `pyOCD
+<https://pyocd.io/>`_ over a CMSIS-DAP or J-Link probe.
+The NXP Robotics SDK uses it to write the MR-NavQ95 Cortex-M (M7) RTOS firmware
+into NOR flash::
+
+   pyocd flash -t mimx95_cm7_mx25um --base-address 0x28020000 \
+       nxp_imx95_default.mcuboot.bin -f 10m
+
+.. note::
+   The i.MX95 targets are not available in mainline pyOCD and need the
+   `NXP-Robotics pyOCD fork <https://github.com/NXP-Robotics/pyOCD>`_
+   (branch ``pr-imx95``).
+
+   Writing to NOR flash is not fully stable, so the SDK documentation
+   recommends repeating the command until pyOCD reports that it programmed 0
+   pages. Use ``retries`` to let the driver do this. If it still fails, lower
+   ``frequency`` from ``10m`` to ``4m``, or write through the CM33 AP with
+   ``-t mimx95_cm33_mx25um``.
+
+Binds to:
+  interface:
+    - `USBDebugger`_
+    - NetworkUSBDebugger
+
+Implements:
+  - :any:`ResetProtocol`
+
+.. code-block:: yaml
+
+   PyOCDFlashDriver:
+     device: 'mimx95_cm7_mx25um'
+     frequency: '10m'
+     retries: 5
+     images:
+       - addr: '0x28020000'
+         image: 'rtos_firmware'
+
+Arguments:
+  - device (str): pyOCD target name, e.g. ``mimx95_cm7_mx25um``
+  - images (list): images to write in order, see `LinkServerDriver`_
+  - frequency (str): optional, probe clock such as ``10m``
+  - retries (int): optional, additional attempts per image, defaults to ``0``
+  - probe_uid (str): optional, unique ID of the probe (its USB serial); defaults
+    to the serial of the bound `USBDebugger`_ resource, see
+    :ref:`mcu-probe-selection`
+
+The executable is looked up as ``pyocd`` in the ``tools`` section and defaults
+to ``pyocd``.
 
 QuartusHPSDriver
 ~~~~~~~~~~~~~~~~
@@ -4605,6 +4749,82 @@ the "accessible" state:
 These commands would activate the docker driver which creates and starts
 a docker container. This will subsequently make `NetworkService`_ instance(s)
 available which can be used for e.g. SSH access.
+
+MCUStrategy
+~~~~~~~~~~~
+A MCUStrategy has four states:
+
+- unknown
+- off
+- flashed
+- shell
+
+It is intended for MCU targets which are flashed over a debug probe with
+`LinkServerDriver`_ (MCU-Link, used for MR-MCXN-T1 and MR-VMU-Tropic) or
+`PyOCDFlashDriver`_ (used for the MR-NavQ95 Cortex-M).
+
+Note that, unlike the other strategies, it does **not** bind a
+:any:`PowerProtocol`.
+Boards such as MR-VMU-Tropic or the MR-MCXN-T1 shields only provide an
+OTG/serial console and a debug probe, with no switchable power supply, so the
+``off`` state holds the target in a probe reset instead of removing power.
+
+Here is an example environment config:
+
+.. code-block:: yaml
+   :name: mcu-env.yaml
+
+   targets:
+     main:
+       resources:
+         USBSerialPort:
+           match:
+             ID_SERIAL_SHORT: 'CONSOLE-SERIAL'
+         USBDebugger:
+           match:
+             ID_SERIAL_SHORT: 'MCULINK-SERIAL'
+       drivers:
+         SerialDriver: {}
+         ShellDriver:
+           prompt: 'uart:~\$ '
+           login_prompt: ''
+           username: ''
+         LinkServerDriver:
+           device: 'MCXN947'
+           images:
+             - addr: '0x10000000'
+               image: 'mcuboot'
+             - addr: '0x10014000'
+               image: 'signed_app'
+         MCUStrategy: {}
+   images:
+     mcuboot: 'build_mcuboot/zephyr/zephyr.bin'
+     signed_app: 'build/zephyr/zephyr.signed.bin'
+   tools:
+     linkserver: 'LinkServer'
+
+In order to use the MCUStrategy via labgrid as a library and transition to
+the ``shell`` state:
+
+.. testsetup:: mcu-strategy
+
+   from labgrid.strategy import MCUStrategy
+
+   MCUStrategy.transition = Mock(return_value=None)
+
+.. doctest:: mcu-strategy
+
+   >>> from labgrid import Environment
+   >>> e = Environment("mcu-env.yaml")
+   >>> t = e.get_target("main")
+   >>> s = t.get_driver("MCUStrategy")
+   >>> s.transition("shell")
+
+This would write MCUboot and the signed application over the debug probe, reset
+the target and activate the ShellDriver on the MCU console.
+
+More complete examples for the NXP robotics MCU boards are available in
+``examples/mcu/``.
 
 Reporters
 ---------

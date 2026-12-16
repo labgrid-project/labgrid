@@ -1,0 +1,112 @@
+# labgrid exporter configuration for the NXP robotics MCU platforms.
+#
+# Each group key is a place name. For the pure MCU boards there are only two
+# resources per group, because the boards only have two cables:
+#   1. a console (USBSerialPort)
+#   2. an MCU-Link probe (USBDebugger), used for flashing and reset
+#
+# Note there is deliberately no NetworkPowerPort on those groups: none of these
+# boards has a controllable power outlet, so reset is performed over the debug
+# probe instead.
+#
+# Because 'LinkServer flash' has no remote mode, the exporter host must be the
+# machine physically wired to the board.
+#
+# Several probes normally share one exporter host. Matching each USBDebugger on
+# its own ID_SERIAL_SHORT keeps them apart, and the exporter also publishes that
+# serial so the flash drivers can pass it to LinkServer (--probe) or pyocd (-u).
+# No extra driver configuration is needed for that.
+#
+# Replace the ID_SERIAL_SHORT values with the ones found on the bench, e.g. via
+# 'labgrid-suggest'.
+#
+# IMPORTANT: ID_SERIAL_SHORT is the probe's SERIAL NUMBER, not a device path.
+# Use the value from 'pyocd list' (its Unique ID column), from
+#   udevadm info /dev/bus/usb/... | grep ID_SERIAL_SHORT
+# or from 'labgrid-suggest'. For example a J-Link reports 600111935, an
+# MCU-Link reports something like ABCD1234. Putting an ID_PATH-style value such
+# as 'usb-0000:00:14.0-6.3.4.4/input0' here matches nothing, and the resource
+# then stays 'avail: False' with usb_serial: None, so flashing fails.
+# Match on ID_PATH instead if you really want to select by topology.
+
+# MR-VMU-Tropic: i.MX RT1064, PX4/NuttX flight controller.
+# Flashed with LinkServer, device MIMXRT1064xxxxA:EVK-MIMXRT1064.
+vmu-tropic-bu01:
+  location: vmu-tropic-bu01
+  USBSerialPort:
+    match:
+      ID_SERIAL_SHORT: 'TROPIC01-CONSOLE'
+  USBDebugger:
+    match:
+      ID_SERIAL_SHORT: 'TROPIC01-PROBE'
+
+# MR-MCXN-T1 shields: MCXN947, Zephyr + MCUboot, flashed with LinkServer
+# (device MCXN947). The console is USB CDC-ACM on the MCXN947 native USB and is
+# a different device from the MCU-Link-MR probe's VCOM.
+mr-mcxn-t1-oflo-bu01:
+  location: mr-mcxn-t1-oflo-bu01
+  USBSerialPort:
+    match:
+      ID_SERIAL_SHORT: 'OFLO01-CONSOLE'
+  USBDebugger:
+    match:
+      ID_SERIAL_SHORT: 'OFLO01-PROBE'
+
+mr-mcxn-t1-gnss-bu01:
+  location: mr-mcxn-t1-gnss-bu01
+  USBSerialPort:
+    match:
+      ID_SERIAL_SHORT: 'GNSS01-CONSOLE'
+  USBDebugger:
+    match:
+      ID_SERIAL_SHORT: 'GNSS01-PROBE'
+
+mr-mcxn-t1-io-bu01:
+  location: mr-mcxn-t1-io-bu01
+  USBSerialPort:
+    match:
+      ID_SERIAL_SHORT: 'IO01-CONSOLE'
+  USBDebugger:
+    match:
+      ID_SERIAL_SHORT: 'IO01-PROBE'
+
+# MR-ESC-AM32-MCXA133: MCX A running AM32, motor-control ESC.
+# Flashed over the SWD probe; confirm the exact tool and device name on the
+# bench, the SDK documentation for this platform is still a stub.
+mr-esc-am32-mcxa133-bu01:
+  location: mr-esc-am32-mcxa133-bu01
+  USBSerialPort:
+    match:
+      ID_SERIAL_SHORT: 'ESC01-CONSOLE'
+  USBDebugger:
+    match:
+      ID_SERIAL_SHORT: 'ESC01-PROBE'
+
+# MR-NavQ95: combined compute + real-time platform, so it needs more than the
+# two cable setup above.
+#   * DEBUG USB (J10) exposes two consoles, Cortex-A and Cortex-M
+#   * USB1 (J13) is the Serial Download port used by uuu for the Linux image
+#   * a JTAG probe on J7 is used by pyOCD for the Cortex-M NOR firmware
+# It also has a real 9-52 V supply, so a switchable outlet can be exported.
+imx95-navq-bu01:
+  location: imx95-navq-bu01
+  cortex-a:
+    cls: USBSerialPort
+    match:
+      ID_SERIAL_SHORT: 'NAVQ01-DEBUG'
+      ID_USB_INTERFACE_NUM: '00'
+  cortex-m:
+    cls: USBSerialPort
+    match:
+      ID_SERIAL_SHORT: 'NAVQ01-DEBUG'
+      ID_USB_INTERFACE_NUM: '02'
+  USBDebugger:
+    match:
+      ID_SERIAL_SHORT: 'NAVQ01-PROBE'
+  IMXUSBLoader:
+    match:
+      ID_SERIAL_SHORT: 'NAVQ01-SDP'
+  NetworkPowerPort:
+    model: 'simplehttp'
+    host: '192.0.2.10:8085/192.168.99.100'
+    index: 1

@@ -1,0 +1,8 @@
+---
+fixes:
+  - |
+    ``labgrid-client adb`` now passes adb commands and their arguments on to
+    adb (e.g. ``labgrid-client adb shell``) instead of rejecting them as
+    invalid choice.
+    ``labgrid-client adb scrcpy`` now honors ``--name`` and passes all
+    following arguments on to scrcpy.

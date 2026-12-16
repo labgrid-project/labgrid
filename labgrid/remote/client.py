@@ -52,7 +52,6 @@ from .generated import labgrid_coordinator_pb2, labgrid_coordinator_pb2_grpc
 from ..resource.remote import RemotePlaceManager, RemotePlace
 from ..util import diff_dict, flat_dict, dump, atomic_replace, labgrid_version, Timeout, load
 from ..util.proxy import proxymanager
-from ..util.ssh import sshmanager
 from ..util.helper import processwrapper
 from ..util.loop import ensure_event_loop
 from ..driver import Mode, ExecutionError
@@ -1779,6 +1778,12 @@ class ClientSession:
         print(labgrid_version())
 
     def adb(self):
+        args = self.args.leftover + self.args.adb_args
+
+        if args[:1] == ["scrcpy"]:
+            self._scrcpy(args[1:])
+            return
+
         place = self.get_acquired_place()
         target = self._get_target(place)
         name = self.args.name
@@ -1800,19 +1805,17 @@ class ClientSession:
                 # adb connection may have gone "stale", resulting in adb blocking
                 # indefinitely when making calls to the device. To avoid this,
                 # always disconnect first.
-                subprocess.run(
-                    ["adb", "disconnect", f"{host}:{str(port)}"], stderr=subprocess.DEVNULL, timeout=10, check=True
-                )
+                subprocess.run(["adb", "disconnect", f"{host}:{str(port)}"], stderr=subprocess.DEVNULL, timeout=10)
                 subprocess.run(
                     ["adb", "connect", f"{host}:{str(port)}"], stdout=subprocess.DEVNULL, timeout=10, check=True
                 )  # Connect adb client to TCP adb device
                 adb_cmd = ["adb", "-s", f"{host}:{str(port)}"]
                 break
 
-        adb_cmd += self.args.leftover
+        adb_cmd += args
         subprocess.run(adb_cmd, check=True)
 
-    def scrcpy(self):
+    def _scrcpy(self, args):
         place = self.get_acquired_place()
         target = self._get_target(place)
         name = self.args.name
@@ -1852,12 +1855,11 @@ class ClientSession:
                     resource.serialno,
                 ]
 
-                # If a proxy is required, we need to setup a ssh port forward for the port
-                # (27183) scrcpy will use to send data along side the adb port
-                if resource.extra.get("proxy_required") or self.args.proxy:
-                    proxy = resource.extra.get("proxy")
-                    scrcpy_cmd.append(f"--tunnel-host={ip_addr}")
-                    scrcpy_cmd.append(f"--tunnel-port={sshmanager.request_forward(proxy, host, int(scrcpy_port))}")
+                # scrcpy connects to tunnel host/port to reach its server on the device, so
+                # point it to the exporter port (forwarded via SSH if a proxy is used)
+                tunnel_host, tunnel_port = proxymanager.get_host_and_port(resource, force_port=int(scrcpy_port))
+                scrcpy_cmd.append(f"--tunnel-host={gethostbyname(tunnel_host)}")
+                scrcpy_cmd.append(f"--tunnel-port={tunnel_port}")
                 break
 
             elif isinstance(resource, NetworkADBDevice):
@@ -1867,13 +1869,11 @@ class ClientSession:
                 # adb connection may have gone "stale", resulting in adb blocking
                 # indefinitely when making calls to the device. To avoid this,
                 # always disconnect first.
-                subprocess.run(
-                    ["adb", "disconnect", f"{host}:{str(port)}"], stderr=subprocess.DEVNULL, timeout=10, check=True
-                )
+                subprocess.run(["adb", "disconnect", f"{host}:{str(port)}"], stderr=subprocess.DEVNULL, timeout=10)
                 scrcpy_cmd = ["scrcpy", f"--tcpip={host}:{str(port)}"]
                 break
 
-        scrcpy_cmd += self.args.leftover
+        scrcpy_cmd += args
         subprocess.run(scrcpy_cmd, env=env_var, check=True)
 
     @staticmethod
@@ -2536,17 +2536,16 @@ def get_parser(auto_doc_mode=False) -> "argparse.ArgumentParser | AutoProgramArg
     subparser = subparsers.add_parser("version", help="show version")
     subparser.set_defaults(func=ClientSession.print_version, needs_resources=False)
 
-    adb_subparser = subparsers.add_parser("adb", help="Run Android Debug Bridge")
-    adb_subparser.add_argument("--name", "-n", help="optional resource name")
-    adb_subparser.add_argument(
-        "adb_args", nargs=argparse.REMAINDER, help="adb command to execute (e.g. 'shell', 'devices', etc.)"
+    subparser = subparsers.add_parser(
+        "adb",
+        help="run Android Debug Bridge",
+        epilog="Use 'adb scrcpy [ARG ...]' to run scrcpy to remote control the android device instead.",
     )
-    adb_subparser.set_defaults(func=ClientSession.adb)
-
-    adb_subparsers = adb_subparser.add_subparsers(dest="adb_command")
-    scrcpy_subparser = adb_subparsers.add_parser("scrcpy", help="Run scrcpy to remote control an android device")
-    scrcpy_subparser.add_argument("--name", "-n", help="optional resource name")
-    scrcpy_subparser.set_defaults(func=ClientSession.scrcpy)
+    subparser.add_argument("--name", "-n", help="optional resource name")
+    subparser.add_argument(
+        "adb_args", metavar="ARG", nargs=argparse.REMAINDER, help="adb arguments (e.g. 'shell', 'devices')"
+    )
+    subparser.set_defaults(func=ClientSession.adb)
 
     subparser = subparsers.add_parser("edit", help="edit remote place config")
     subparser.set_defaults(func=ClientSession.edit_remote_place_config, needs_resources=False)
@@ -2573,7 +2572,7 @@ def main():
 
     # make any leftover arguments available for some commands
     args, leftover = parser.parse_known_args()
-    if args.command not in ["ssh", "rsync", "forward", "adb", "scrcpy"]:
+    if args.command not in ["ssh", "rsync", "forward", "adb"]:
         args = parser.parse_args()
     else:
         args.leftover = leftover

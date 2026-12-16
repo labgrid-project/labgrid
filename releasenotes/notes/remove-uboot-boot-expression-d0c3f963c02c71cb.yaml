@@ -1,0 +1,5 @@
+---
+upgrade:
+  - |
+    The ``boot_expression`` in ``UBootDriver`` which was deprecated since v23.0
+    has been removed.

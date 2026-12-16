@@ -998,8 +998,6 @@ AndroidUSBFastboot
 ~~~~~~~~~~~~~~~~~~
 An :any:`AndroidUSBFastboot` resource describes a USB device in the *Fastboot
 state*.
-Previously, this resource was named AndroidFastboot and this name still
-supported for backwards compatibility.
 
 .. code-block:: yaml
 
@@ -1021,8 +1019,6 @@ RemoteAndroidUSBFastboot
 ~~~~~~~~~~~~~~~~~~~~~~~~
 A :any:`RemoteAndroidUSBFastboot` describes a `AndroidUSBFastboot`_ resource
 available on a remote computer.
-Previously, this resource was named NetworkAndroidFastboot and this name is
-still supported for backwards compatibility.
 
 AndroidNetFastboot
 ~~~~~~~~~~~~~~~~~~
@@ -4608,28 +4604,6 @@ available which can be used for e.g. SSH access.
 
 Reporters
 ---------
-
-StepReporter
-~~~~~~~~~~~~
-.. warning::
-    The StepReporter is deprecated, use the `StepLogger`_ instead.
-
-The :any:`StepReporter` outputs individual labgrid steps to ``STDOUT``.
-
-.. doctest::
-
-    >>> from labgrid import StepReporter
-    >>> StepReporter.start()
-
-The Reporter can be stopped with a call to the stop function:
-
-.. doctest::
-
-    >>> from labgrid import StepReporter
-    >>> StepReporter.stop()
-
-Stopping the StepReporter if it has not been started will raise an
-AssertionError, as will starting an already started StepReporter.
 
 ConsoleLoggingReporter
 ~~~~~~~~~~~~~~~~~~~~~~

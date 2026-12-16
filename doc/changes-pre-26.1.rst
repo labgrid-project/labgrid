@@ -473,7 +473,7 @@ Breaking changes in 24.0
   If you see ``WARNING: Ticket authentication is deprecated. Please update your
   coordinator.`` on the client when running an updated coordinator, your
   coordinator configuration may set ``ticket`` instead of ``anonymous`` auth.
-- The `StepReporter` API has been changed. To start step reporting, you must
+- The ``StepReporter`` API has been changed. To start step reporting, you must
   now call ``StepReporter.start()`` instead of ``StepReporter()``, and set up
   logging via ``labgrid.logging.basicConfig()``.
 - Logging output when running pytest is no longer sent to stderr by default,

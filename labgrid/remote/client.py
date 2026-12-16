@@ -52,7 +52,6 @@ from .generated import labgrid_coordinator_pb2, labgrid_coordinator_pb2_grpc
 from ..resource.remote import RemotePlaceManager, RemotePlace
 from ..util import diff_dict, flat_dict, dump, atomic_replace, labgrid_version, Timeout, load
 from ..util.proxy import proxymanager
-from ..util.ssh import sshmanager
 from ..util.helper import processwrapper
 from ..util.loop import ensure_event_loop
 from ..driver import Mode, ExecutionError
@@ -1856,12 +1855,11 @@ class ClientSession:
                     resource.serialno,
                 ]
 
-                # If a proxy is required, we need to setup a ssh port forward for the port
-                # (27183) scrcpy will use to send data along side the adb port
-                if resource.extra.get("proxy_required") or self.args.proxy:
-                    proxy = resource.extra.get("proxy")
-                    scrcpy_cmd.append(f"--tunnel-host={ip_addr}")
-                    scrcpy_cmd.append(f"--tunnel-port={sshmanager.request_forward(proxy, host, int(scrcpy_port))}")
+                # scrcpy connects to tunnel host/port to reach its server on the device, so
+                # point it to the exporter port (forwarded via SSH if a proxy is used)
+                tunnel_host, tunnel_port = proxymanager.get_host_and_port(resource, force_port=int(scrcpy_port))
+                scrcpy_cmd.append(f"--tunnel-host={gethostbyname(tunnel_host)}")
+                scrcpy_cmd.append(f"--tunnel-port={tunnel_port}")
                 break
 
             elif isinstance(resource, NetworkADBDevice):

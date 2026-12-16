@@ -1,0 +1,8 @@
+---
+fixes:
+  - |
+    The SerialDriver no longer loses RFC2217 connections when the server
+    sends a COM-PORT-OPTION answer the client did not request (ser2net
+    repeats its port settings right after they are set).  pySerial's
+    reader thread died on such an answer, and the next request waiting for
+    an answer failed with ``timeout while waiting for option 'purge'``.

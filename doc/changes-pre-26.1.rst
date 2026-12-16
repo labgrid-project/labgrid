@@ -1,3 +1,58 @@
+Release 26.0.2 (Released Dec 16, 2026)
+--------------------------------------
+
+Bug fixes in 26.0.2
+~~~~~~~~~~~~~~~~~~~
+- The ``dev`` extra now includes ``requests[socks]``, required by the netns
+  tests.
+- Fix ability to use the ``RawNetworkInterfaceDriver``'s network namespace
+  with a non-remote ``NetworkInterfaces`` instance by updating
+  ``RawNetworkInterfaceDriver`` to return a ``DefaultNetNamespace`` object
+  in such cases.
+- Fix a bug where labgrid-tap-fwd would not exit when the pipe closed while a
+  frame was still pending.
+- A bug was fixed where labgrid could raise a ``NoSupplierFoundError``
+  which complained about multiple available suppliers if a driver can
+  bind both to the class of a resource and its parent class. An example
+  for this was the ``NetworkInterfaceDriver`` together with the
+  ``USBNetworkInterface`` which is inherited from ``NetworkInterface``.
+- The exporter now exits with status code 100 instead of 0 if its connection
+  to the coordinator fails.
+- The ``TasmotaPowerDriver`` now correctly uses the MQTT authentication
+  configured in its resource.
+- IMXUSBLoader now recognizes i.MX23, i.MX35, i.MX50, i.MX51 and i.MX53.
+- The netns socks proxy no longer writes stray characters to stdout causing
+  OSErrors.
+- ``labgrid-raw-interface`` no longer races when multiple macvtap interfaces
+  are created at the same time (e.g. by test suites running in parallel),
+  which could fail with ``RTNETLINK answers: File exists``. The temporary
+  interface in the root namespace is now named ``lgmvtap<pid>`` instead of
+  the first free ``macvtap<N>``.
+- The exporter now stops on SIGTERM and SIGINT during startup. Previously,
+  signals received during that phase were ignored. That also lead to flaky test
+  results.
+- Added the ``RemoteUSBHub`` resource, which exported ``USBHub`` resources
+  are announced as. Previously, clients failed with ``unknown resource class
+  RemoteUSBHub`` when using a ``RemotePlace`` containing a ``USBHub``.
+- The ``USBTMCDriver`` can now be used with local ``USBTMC`` resources.
+  Previously, creating the driver failed if the device was not present yet and
+  activating it always failed, because the AgentWrapper assumed a remote
+  resource.
+- The ``RawNetworkInterfaceDriver`` state retrieval (used by default on
+  activation with ``manage_interface=True``) was fixed for local
+  ``NetworkInterface`` and ``USBNetworkInterface`` resources.
+- ``BareboxDriver`` and ``UBootDriver`` now detect an idle console after the
+  first 2 s timeout instead of the second.
+- Deactivating the ``SSHDriver`` no longer blocks for up to 60 s if the target
+  stopped responding in the meantime.
+- The ``TasmotaPowerDriver`` now actually waits for an MQTT publish to
+  complete.
+- ``packaging`` is now declared as a dependency of the ``kasa`` extra. The tapo
+  power backend imports it, but it was previously only present transitively via
+  ``pytest``.
+- The exporter no longer creates an unused event loop. pystuck now inspects the
+  correct exporter event loop.
+
 Release 26.0.1 (Released Oct 14, 2026)
 --------------------------------------
 

@@ -2565,11 +2565,8 @@ def main():
     StepLogger.start()
     processwrapper.enable_logging()
 
-    # Support both legacy variables and properly namespaced ones
-    place = os.environ.get("PLACE", None)
-    place = os.environ.get("LG_PLACE", place)
-    state = os.environ.get("STATE", None)
-    state = os.environ.get("LG_STATE", state)
+    place = os.environ.get("LG_PLACE", None)
+    state = os.environ.get("LG_STATE", None)
     initial_state = os.environ.get("LG_INITIAL_STATE", None)
 
     parser = get_parser()

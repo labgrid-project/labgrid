@@ -1188,14 +1188,13 @@ class Exporter:
             "params": params,
         }
         proxy_req = self.isolated
+        proxy = self.hostname if self.isolated else getfqdn()
         if issubclass(export_cls, ResourceExport):
-            res = group[resource_name] = export_cls(
-                config, host=self.hostname, proxy=getfqdn(), proxy_required=proxy_req
-            )
+            res = group[resource_name] = export_cls(config, host=self.hostname, proxy=proxy, proxy_required=proxy_req)
             res.poll()
         else:
             config["params"]["extra"] = {
-                "proxy": getfqdn(),
+                "proxy": proxy,
                 "proxy_required": proxy_req,
             }
             group[resource_name] = export_cls(config)
@@ -1257,7 +1256,8 @@ def main():
         dest="hostname",
         type=str,
         default=None,
-        help="hostname (or IP) published for accessing resources (defaults to the system hostname)",
+        help="hostname (or IP) published for accessing resources "
+        "(defaults to the system hostname, or FQDN if --fqdn or --isolated is given)",
     )
     parser.add_argument(
         "--fqdn", action="store_true", default=False, help="Use fully qualified domain name as default for hostname"
@@ -1268,7 +1268,7 @@ def main():
         "--isolated",
         action="store_true",
         default=False,
-        help="enable isolated mode (always request SSH forwards)",
+        help="enable isolated mode (always request SSH forwards, implies --fqdn)",
     )
     parser.add_argument("--pystuck", action="store_true", help="enable pystuck")
     parser.add_argument(
@@ -1282,7 +1282,7 @@ def main():
 
     config = {
         "name": args.name or gethostname(),
-        "hostname": args.hostname or (getfqdn() if args.fqdn else gethostname()),
+        "hostname": args.hostname or (getfqdn() if args.fqdn or args.isolated else gethostname()),
         "resources": args.resources,
         "coordinator": args.coordinator,
         "credentials": get_client_credentials(args.tls, args.cacert),

@@ -985,10 +985,7 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
         reservation_id = place.reservation
         reservation = self.reservations[reservation_id]
 
-        reservation.state = ReservationState.waiting
-        reservation.allocations.clear()
-        reservation.reason = f"place {place.name} is cooling down after acquire failure"
-        reservation.refresh()
+        reservation.return_to_waiting(f"place {place.name} is cooling down after acquire failure")
 
         place.reservation = None
         place.acquired = None
@@ -1054,10 +1051,7 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
                 message,
             )
         if kicked_reservation is not None:
-            kicked_reservation.state = ReservationState.waiting
-            kicked_reservation.allocations.clear()
-            kicked_reservation.reason = f"allocation was kicked by {username}"
-            kicked_reservation.refresh()
+            kicked_reservation.return_to_waiting(f"allocation was kicked by {username}")
             place.reservation = None
         place.touch()
         self._publish_place(place)

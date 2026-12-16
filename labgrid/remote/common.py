@@ -503,6 +503,12 @@ class Reservation:
     def refresh(self, delta=60):
         self.timeout = max(self.timeout, time.time() + delta)
 
+    def return_to_waiting(self, reason=""):
+        self.state = ReservationState.waiting
+        self.allocations.clear()
+        self.reason = reason
+        self.refresh()
+
     @property
     def expired(self):
         return self.timeout < time.time()

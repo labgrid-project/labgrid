@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    The ``AgentWrapper`` now only uploads the agent to a remote host if it is
+    not already present there, which makes starting remote agents faster.

@@ -216,6 +216,7 @@ autodoc_mock_imports = ['onewire',
 
 # -- Options for autosection ----------------------------------------------
 autosectionlabel_prefix_document = True
+suppress_warnings = ["autosectionlabel.changes"]
 
 
 from unittest.mock import Mock

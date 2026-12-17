@@ -35,10 +35,33 @@ OPTIONS
 -d, --debug
     enable debug mode (deployments with a large number of exported resources
     will suffer from performance overhead)
+--restore-acquired
+    keep places acquired across a restart of the coordinator, see
+    `ACQUIRED PLACES ACROSS RESTARTS`_
 --pystuck
     enable `pystuck <https://github.com/alonho/pystuck>`_ for debugging
 --pystuck-port PORT
     use a different pystuck port than 6666
+
+ACQUIRED PLACES ACROSS RESTARTS
+-------------------------------
+
+The coordinator stores the places in ``places.yaml`` in its working directory,
+including which user has acquired them.
+By default, it does not restore the acquisitions on startup, so a restart
+releases all places.
+
+With ``--restore-acquired``, the coordinator restores the acquired places, the
+users they are shared with and their resources.
+The exporters reconnect after the restart and the coordinator acquires the
+resources for their places again, as it does when an exporter restarts.
+Until then, ``labgrid-client show`` lists them as orphaned resources.
+Reservations are not stored, so a place acquired through a reservation stays
+acquired, but without its reservation.
+
+The coordinator saves its state at most 15 seconds after a change and when it
+is stopped with SIGINT or SIGTERM.
+Changes during the last seconds before a crash may be lost.
 
 TLS WITH A REVERSE PROXY
 ------------------------

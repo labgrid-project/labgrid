@@ -1,0 +1,6 @@
+---
+features:
+  - |
+    The coordinator has gained the ``--restore-acquired`` option to keep places
+    acquired across a coordinator restart. Their resources are acquired again
+    when their exporters have reconnected.

@@ -862,3 +862,50 @@ def test_remoteplace_remote_place_config_changed_elsewhere(monkeypatch, place, t
         assert spawn.exitstatus == 0, output.strip()
         assert b"foo: overtaking" in output
         assert b"foo: overtaken" not in output
+
+
+def place_acquired_by(place_name="test"):
+    with pexpect.spawn(f'{sys.executable} -m labgrid.remote.client -p {place_name} show') as spawn:
+        spawn.expect(pexpect.EOF)
+        spawn.close()
+        assert spawn.exitstatus == 0, spawn.before.strip()
+    match = re.search(r"acquired: (\S+)", spawn.before.decode())
+    return None if match.group(1) == "None" else match.group(1)
+
+
+def wait_until(predicate, timeout=30.0):
+    deadline = time.monotonic() + timeout
+    while not predicate():
+        assert time.monotonic() < deadline, "timed out"
+        time.sleep(0.5)
+
+
+def test_place_acquired_resources_restored_on_coordinator_restart(coordinator, place, exporter):
+    with pexpect.spawn(f'{sys.executable} -m labgrid.remote.client -p test add-match testhost/Testport/NetworkSerialPort') as spawn:
+        spawn.expect(pexpect.EOF)
+    with pexpect.spawn(f'{sys.executable} -m labgrid.remote.client -p test acquire') as spawn:
+        spawn.expect(pexpect.EOF)
+        spawn.close()
+        assert spawn.exitstatus == 0, spawn.before.strip()
+    acquired = place_acquired_by()
+
+    coordinator.stop()
+    coordinator.args = "--restore-acquired"
+    coordinator.start()
+    # the exporter exits when the coordinator goes away, restart it as systemd would
+    exporter.stop()
+    exporter.start()
+
+    assert place_acquired_by() == acquired
+
+    def resource_acquired():
+        with pexpect.spawn(f'{sys.executable} -m labgrid.remote.client -p test -v resources') as spawn:
+            spawn.expect(pexpect.EOF)
+        return b"{'acquired': 'test'," in spawn.before
+
+    # the coordinator acquires the resource again in its next synchronization
+    wait_until(resource_acquired, timeout=40.0)
+
+    with pexpect.spawn(f'{sys.executable} -m labgrid.remote.client -p test show') as spawn:
+        spawn.expect(pexpect.EOF)
+    assert b"Acquired resource 'NetworkSerialPort' (testhost/Testport/NetworkSerialPort/NetworkSerialPort)" in spawn.before

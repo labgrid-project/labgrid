@@ -228,12 +228,13 @@ class ExporterError(CoordinatorError):
 
 
 class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
-    def __init__(self, *, debug=False) -> None:
+    def __init__(self, *, debug=False, restore_acquired=False) -> None:
         self.places: dict[str, Place] = {}
         self.reservations = {}
         self.poll_tasks = []
         self.save_scheduled = False
         self.debug = debug
+        self.restore_acquired = restore_acquired
 
         self.lock = asyncio.Lock()
         self.exporters: dict[str, ExporterSession] = {}
@@ -311,27 +312,49 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
         await self.loop.run_in_executor(None, save_sync, snapshots)
 
     def load(self):
+        restored = 0
         try:
             self.places = {}
             with open("places.yaml", "r") as f:
                 self.places = yaml.load(f.read())
             for placename, config in self.places.items():
                 config["name"] = placename
-                # FIXME maybe recover previously acquired places here?
-                if "acquired" in config:
-                    del config["acquired"]
-                if "acquired_resources" in config:
-                    del config["acquired_resources"]
-                if "allowed" in config:
-                    del config["allowed"]
-                if "reservation" in config:
-                    del config["reservation"]
+                acquired = config.pop("acquired", None)
+                acquired_resources = config.pop("acquired_resources", None) or []
+                allowed = config.pop("allowed", None) or []
+                # reservations are not persisted, so neither is the link to one
+                config.pop("reservation", None)
                 config["matches"] = [ResourceMatch(**match) for match in config["matches"]]
                 place = Place(**config)
+                if acquired and self.restore_acquired:
+                    self._restore_acquired(place, acquired, acquired_resources, allowed)
+                    restored += 1
                 self.places[placename] = place
         except FileNotFoundError:
             pass
         logging.info("loaded %s place(s)", len(self.places))
+        if self.restore_acquired:
+            logging.info("restored %s acquired place(s)", restored)
+
+    @staticmethod
+    def _restore_acquired(place, acquired, acquired_resources, allowed):
+        """Restore a place's acquisition from places.yaml.
+
+        No exporter is connected yet, so the place's resources are restored as
+        orphaned resources. _synchronize_resources() acquires them again for
+        this place once their exporter has reconnected, as it does after an
+        exporter restart.
+        """
+        place.acquired = acquired
+        place.allowed = set(allowed)
+        for path in acquired_resources:
+            path = tuple(path)
+            resource = ResourceImport(
+                data={"cls": path[2], "params": {}, "acquired": place.name},
+                path=path,
+            )
+            resource.orphaned = True
+            place.acquired_resources.append(resource)
 
     async def ClientStream(self, request_iterator, context):
         peer = context.peer()
@@ -1426,7 +1449,7 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
         return labgrid_coordinator_pb2.ListReservationsResponse(reservations=reservations)
 
 
-async def serve(listen, cleanup, server_credentials=None, debug=False) -> None:
+async def serve(listen, cleanup, server_credentials=None, debug=False, restore_acquired=False) -> None:
     asyncio.current_task().set_name("coordinator-serve")
     # It seems since https://github.com/grpc/grpc/pull/34647, the
     # ping_timeout_ms default of 60 seconds overrides keepalive_timeout_ms,
@@ -1444,7 +1467,7 @@ async def serve(listen, cleanup, server_credentials=None, debug=False) -> None:
     server = grpc.aio.server(
         options=channel_options,
     )
-    coordinator = Coordinator(debug=debug)
+    coordinator = Coordinator(debug=debug, restore_acquired=restore_acquired)
     labgrid_coordinator_pb2_grpc.add_CoordinatorServicer_to_server(coordinator, server)
     # enable reflection for use with grpcurl
     reflection.enable_server_reflection(
@@ -1532,6 +1555,12 @@ def main():
         default=False,
         help="enable debug mode (deployments with a large number of exported resources will suffer from performance overhead)",
     )
+    parser.add_argument(
+        "--restore-acquired",
+        action="store_true",
+        default=False,
+        help="keep places acquired across a coordinator restart (by default, a restart releases all places)",
+    )
     parser.add_argument("--pystuck", action="store_true", help="enable pystuck")
     parser.add_argument(
         "--pystuck-port", metavar="PORT", type=int, default=6666, help="use a different pystuck port than 6666"
@@ -1561,7 +1590,15 @@ def main():
     loop.set_debug(args.debug)
     try:
         server_credentials = get_server_credentials(args)
-        loop.run_until_complete(serve(args.listen, cleanup, server_credentials, debug=args.debug))
+        loop.run_until_complete(
+            serve(
+                args.listen,
+                cleanup,
+                server_credentials,
+                debug=args.debug,
+                restore_acquired=args.restore_acquired,
+            )
+        )
     finally:
         if cleanup:
             loop.run_until_complete(*cleanup)

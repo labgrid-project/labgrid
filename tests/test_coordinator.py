@@ -12,6 +12,7 @@ import labgrid.remote.generated.labgrid_coordinator_pb2_grpc as labgrid_coordina
 import labgrid.remote.generated.labgrid_coordinator_pb2 as labgrid_coordinator_pb2
 from labgrid.remote.common import Place, Reservation, ReservationState
 from labgrid.remote.coordinator import Coordinator, CoordinatorError, ExporterError, ResourceImport
+from labgrid.util import yaml
 
 
 class FakeExporterCommandQueue:
@@ -882,3 +883,101 @@ def test_coordinator_save_on_shutdown(coordinator, coordinator_place):
     stub = coordinator_place
     res = stub.GetPlace(labgrid_coordinator_pb2.GetPlaceRequest(name="test"))
     assert res.place.name == "test"
+
+
+class ClientConnection:
+    """A client connection with an open ClientStream, like labgrid-client's."""
+
+    def __init__(self, name="testclient"):
+        import queue
+
+        self.queue = queue.Queue()
+        self.channel = grpc.insecure_channel("127.0.0.1:20408")
+        self.stub = labgrid_coordinator_pb2_grpc.CoordinatorStub(self.channel)
+
+        def messages():
+            msg = labgrid_coordinator_pb2.ClientInMessage()
+            msg.startup.version = "2.0.0"
+            msg.startup.name = name
+            yield msg
+            msg = labgrid_coordinator_pb2.ClientInMessage()
+            msg.sync.id = 1
+            yield msg
+            while (msg := self.queue.get()) is not None:
+                yield msg
+
+        self.stream = self.stub.ClientStream(messages())
+        # the coordinator answers the sync after it has processed the startup
+        for out_msg in self.stream:
+            if out_msg.HasField("sync"):
+                break
+
+    def close(self):
+        self.queue.put(None)
+        self.channel.close()
+
+
+def restart_coordinator(coordinator, args=None):
+    coordinator.stop()
+    if args is not None:
+        coordinator.args = args
+    coordinator.start()
+
+
+def get_place(stub, name="test"):
+    return stub.GetPlace(labgrid_coordinator_pb2.GetPlaceRequest(name=name)).place
+
+
+@pytest.mark.parametrize("restore_acquired", [False, True], ids=["default", "restore-acquired"])
+def test_coordinator_restart_acquired_place(coordinator, restore_acquired):
+    client = ClientConnection()
+    client.stub.CreatePlace(labgrid_coordinator_pb2.CreatePlaceRequest(name="test"))
+    client.stub.AcquirePlace(labgrid_coordinator_pb2.AcquirePlaceRequest(placename="test"))
+    client.stub.SharePlace(labgrid_coordinator_pb2.SharePlaceRequest(name="test", user="otherhost/otheruser"))
+    client.close()
+
+    restart_coordinator(coordinator, "--restore-acquired" if restore_acquired else "")
+
+    client = ClientConnection()
+    try:
+        place = get_place(client.stub)
+        if restore_acquired:
+            assert place.acquired == "testclient"
+            assert list(place.allowed) == ["otherhost/otheruser"]
+            client.stub.ReleasePlace(labgrid_coordinator_pb2.ReleasePlaceRequest(placename="test"))
+            assert not get_place(client.stub).acquired
+        else:
+            assert not place.acquired
+            assert not place.allowed
+    finally:
+        client.close()
+
+
+def test_coordinator_restore_acquired_resources(tmpdir):
+    path = ("testhost", "Testport", "NetworkSerialPort", "NetworkSerialPort")
+    place = Place("test", acquired="testhost/testuser", reservation="dangling")
+    place.acquired_resources.append(path)
+    place.allowed.add("otherhost/otheruser")
+    tmpdir.join("places.yaml").write(yaml.dump({"test": place.asdict()}))
+
+    for restore_acquired in (False, True):
+        coordinator = Coordinator.__new__(Coordinator)
+        coordinator.restore_acquired = restore_acquired
+        with tmpdir.as_cwd():
+            coordinator.load()
+        restored = coordinator.places["test"]
+        assert restored.reservation is None
+        if not restore_acquired:
+            assert restored.acquired is None
+            assert restored.acquired_resources == []
+            assert restored.allowed == set()
+            continue
+        assert restored.acquired == "testhost/testuser"
+        assert restored.allowed == {"otherhost/otheruser"}
+        (resource,) = restored.acquired_resources
+        # the exporter is not connected yet, so the resource is orphaned until
+        # _synchronize_resources() acquires it again
+        assert resource.path == path
+        assert resource.orphaned
+        assert resource.acquired == "test"
+        assert restored.as_pb2().acquired_resources == ["/".join(path)]

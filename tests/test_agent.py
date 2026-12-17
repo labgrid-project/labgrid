@@ -43,26 +43,49 @@ def subprocess_mock(mocker):
                 lg_py3_env = 'true' if shutil.which('labgrid-python3') else 'false'
                 return original([lg_py3_env], **kwargs)
 
+    ssh = FakeSSHConnection('localhost')
     mocker.patch('subprocess.Popen', run)
-    mocker.patch.object(labgrid.util.agentwrapper.sshmanager, 'get', FakeSSHConnection)
+    mocker.patch.object(labgrid.util.agentwrapper.sshmanager, 'get', return_value=ssh)
+    return ssh
 
 
 class FakeSSHConnection:
     def __init__(self, host):
         self.host = host
+        self.remote_files = set()
+        self.uploads = []
 
     def get_prefix(self):
         return ['ssh', self.host]
 
     def put_file(self, local_file, remote_path, *, quiet=False):
-        pass
+        self.uploads.append(remote_path)
+        self.remote_files.add(remote_path)
 
     def run(self, command):
+        if command.startswith('test -f '):
+            return [], [], 0 if command[len('test -f '):] in self.remote_files else 1
         return [], [], 0 if shutil.which('labgrid-python3') else 1
 
 def test_create(subprocess_mock):
     aw = AgentWrapper('localhost')
     aw.close()
+
+def test_upload_once(subprocess_mock):
+    with AgentWrapper('localhost') as aw:
+        assert aw.test() == []
+    with AgentWrapper('localhost') as aw:
+        assert aw.test() == []
+    assert len(subprocess_mock.uploads) == 1
+    assert subprocess_mock.uploads[0].startswith('.labgrid_agent_')
+
+def test_upload_if_removed(subprocess_mock):
+    with AgentWrapper('localhost'):
+        pass
+    subprocess_mock.remote_files.clear()
+    with AgentWrapper('localhost'):
+        pass
+    assert len(subprocess_mock.uploads) == 2
 
 def test_call(subprocess_mock):
     aw = AgentWrapper('localhost')

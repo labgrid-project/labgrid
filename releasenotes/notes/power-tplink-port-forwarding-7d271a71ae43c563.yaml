@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    The ``tplink`` power backend now supports port forwarding, so TP-Link
+    power strips can be controlled via an isolated exporter or ``LG_PROXY``.

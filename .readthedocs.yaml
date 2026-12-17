@@ -17,5 +17,6 @@ build:
   jobs:
     post_checkout:
       # reno requires full repo
-      - git fetch --unshallow || true
-      - git fetch --all --tags || true
+      - git fetch --unshallow
+      - git fetch --all --tags
+      - git fetch origin '+refs/heads/stable-*:refs/remotes/origin/stable-*'

@@ -247,6 +247,40 @@ class TestNetworkPowerDriver:
 
         get.assert_called_with(expected_host)
 
+    @pytest.mark.parametrize("proxy", (None, "exporter"))
+    def test_create_tplink_backend(self, target, mocker, proxy):
+        pytest.importorskip("kasa")
+        from labgrid.util.proxy import proxymanager
+
+        request_forward = mocker.patch(
+            "labgrid.util.proxy.sshmanager.request_forward", return_value=40000
+        )
+        mocker.patch.object(type(proxymanager), "_force_proxy", proxy)
+        strip = mocker.patch("labgrid.driver.power.tplink.IotStrip")
+        strip.return_value.update = mocker.AsyncMock()
+        socket = mocker.MagicMock(is_on=True)
+        socket.turn_on = mocker.AsyncMock()
+        strip.return_value.children = [socket]
+
+        NetworkPowerPort(target, "power", model="tplink", host="192.0.2.1", index="0")
+        d = NetworkPowerDriver(target, "power")
+        target.activate(d)
+
+        d.on()
+        assert d.get() is True
+        socket.turn_on.assert_awaited_once()
+
+        # the strip is reached via a port forward if a proxy is used
+        if proxy:
+            request_forward.assert_called_with(proxy, "192.0.2.1", 9999)
+            host, port = "localhost", 40000
+        else:
+            request_forward.assert_not_called()
+            host, port = "192.0.2.1", 9999
+        config = strip.call_args.kwargs["config"]
+        assert strip.call_args.args == (host,)
+        assert (config.host, config.port_override) == (host, port)
+
     def test_create_ubus_backend(self, target, mocker):
         post = mocker.patch("requests.post")
         post.return_value.json.return_value = {
@@ -288,7 +322,6 @@ class TestNetworkPowerDriver:
         import labgrid.driver.power.digitalloggers_restapi
         import labgrid.driver.power.eth008
         import labgrid.driver.power.gude
-        import labgrid.driver.power.gude8210
         import labgrid.driver.power.gude24
         import labgrid.driver.power.netio
         import labgrid.driver.power.netio_kshell
@@ -305,6 +338,7 @@ class TestNetworkPowerDriver:
     def test_import_backend_eaton(self):
         pytest.importorskip("pysnmp")
         import labgrid.driver.power.eaton
+        import labgrid.driver.power.gude8210
 
     def test_import_backend_tplink(self):
         pytest.importorskip("kasa")

@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    Drivers implementing the `ConsoleProtocol` have gained a ``linesep``
+    attribute to customize the line separator used by ``sendline()``.

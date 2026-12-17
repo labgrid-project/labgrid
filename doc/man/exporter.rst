@@ -32,11 +32,11 @@ OPTIONS
 --cacert
     path to CA certificate or CA bundle for verifying the coordinator (in PEM format)
 -i, --isolated
-    enable isolated mode (always request SSH forwards)
+    enable isolated mode (always request SSH forwards, implies --fqdn)
 -n, --name
     the public name of the exporter
 --hostname
-    hostname (or IP) published for accessing resources
+    hostname (or IP) published for accessing resources (defaults to the system hostname, or FQDN if --fqdn or --isolated is given)
 --fqdn
     use fully qualified domain name as default for hostname
 -d, --debug
@@ -54,6 +54,9 @@ Isolated mode is useful when resources (such as NetworkSerialPorts) are not
 directly accessible from the clients.
 The client will then use SSH to create a port forward to the resource when
 needed.
+The published hostname, given with --hostname or otherwise the fully qualified
+domain name, is used as the SSH host for the port forwards as well as for file
+transfers and remote agents, so clients only need to reach this one name.
 
 -n / --name
 ~~~~~~~~~~~
@@ -67,14 +70,16 @@ It defaults to the system hostname.
 For resources like USBSerialPort, USBGenericExport or USBSigrokExport, the
 exporter needs to provide a host name to set the exported value of the "host"
 key.
-If the system hostname is not resolvable via DNS, this option can be used to
-override this default with another name (or an IP address).
+It defaults to the system hostname, or to the fully qualified domain name if
+--fqdn or --isolated is given.
+If this name is not resolvable via DNS, this option can be used to override
+this default with another name (or an IP address).
 
 --fqdn
 ~~~~~~
 In some networks the fully qualified domain name may be needed to reach resources
 on an exporter. This option changes the default to fqdn when no --hostname is
-explicitly set.
+explicitly set. It is implied by --isolated.
 
 CONFIGURATION
 -------------
@@ -90,7 +95,7 @@ The following environment variables can be used to configure labgrid-exporter.
 LG_COORDINATOR
 ~~~~~~~~~~~~~~
 This variable can be used to set the default coordinator in the format
-``HOST[:PORT]`` (instead of using the ``-x`` option).
+``HOST[:PORT]`` (instead of using the ``-c`` option).
 
 LG_GRPC_KEEPALIVE_TIME_MS
 ~~~~~~~~~~~~~~~~~~~~~~~~~

@@ -5,6 +5,7 @@ from contextvars import ContextVar
 _loop: ContextVar["asyncio.AbstractEventLoop | None"] = ContextVar("_loop", default=None)
 _last_created_loop: ContextVar["asyncio.AbstractEventLoop | None"] = ContextVar("_last_created_loop:", default=None)
 
+
 def ensure_event_loop(external_loop=None):
     """Get the event loop for this thread, or create a new event loop."""
     # get stashed loop
@@ -39,6 +40,7 @@ def ensure_event_loop(external_loop=None):
     # stash loop
     _loop.set(loop)
     return loop
+
 
 def is_new_loop(loop):
     """Check whether the given loop was created in ensure_event_loop() before."""

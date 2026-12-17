@@ -1,0 +1,5 @@
+---
+fixes:
+  - |
+    Several drivers now correctly escape shell arguments for commands executed
+    on remote exporters.

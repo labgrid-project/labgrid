@@ -5,6 +5,7 @@ from .loop import ensure_event_loop, is_new_loop
 
 class SimpleSNMP:
     """A class that helps wrap pysnmp"""
+
     def __init__(self, host, community, port=161):
         if port is None:
             port = 161

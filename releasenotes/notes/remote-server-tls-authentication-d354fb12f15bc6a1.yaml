@@ -1,0 +1,11 @@
+---
+features:
+  - |
+    The coordinator now optionally serves gRPC over TLS via ``--tls``,
+    ``--cert`` and ``--key``. ``labgrid-client`` and ``labgrid-exporter``
+    enable TLS via ``--tls`` and verify the coordinator against ``--cacert`` or
+    the host CA certificates. For `RemotePlace` and ``labgrid-client`` used
+    with an environment config, the new ``coordinator_tls`` and
+    ``coordinator_cacert`` global options in the environment config do the
+    same. ``labgrid-client`` and `RemotePlace` also honor the
+    ``LG_COORDINATOR_TLS`` environment variable.

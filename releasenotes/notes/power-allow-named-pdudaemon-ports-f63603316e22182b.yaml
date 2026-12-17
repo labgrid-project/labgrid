@@ -1,0 +1,4 @@
+---
+features:
+  - |
+    `PDUDaemonPort` now supports named ports in addition to numeric indices.

@@ -1,0 +1,5 @@
+---
+upgrade:
+  - |
+    Upstream ``pyserial`` is now used instead of the ``pyserial-labgrid``
+    fork. The required RFC2217 fix is now carried in the `SerialDriver`.

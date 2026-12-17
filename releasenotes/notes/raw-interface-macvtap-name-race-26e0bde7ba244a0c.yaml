@@ -1,0 +1,8 @@
+---
+fixes:
+  - |
+    ``labgrid-raw-interface`` no longer races when multiple macvtap interfaces
+    are created at the same time (e.g. by test suites running in parallel),
+    which could fail with ``RTNETLINK answers: File exists``. The temporary
+    interface in the root namespace is now named ``lgmvtap<pid>`` instead of
+    the first free ``macvtap<N>``.

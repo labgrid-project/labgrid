@@ -1,0 +1,5 @@
+---
+upgrade:
+  - |
+    The since v23.0 deprecated AndroidFastboot and NetworkAndroidFastboot
+    resources have been removed.

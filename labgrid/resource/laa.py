@@ -12,6 +12,7 @@ class LAASerialPort(Resource):
     Args:
         laa_identity (str): LAA identity for connection
         serial_name (str): name of the serial port on the LAA"""
+
     laa_identity = attr.ib(validator=attr.validators.instance_of(str))
     serial_name = attr.ib(validator=attr.validators.instance_of(str))
 
@@ -26,6 +27,7 @@ class LAAPowerPort(Resource):
         power_on (list): sequence of (vbus, state) tuples for power on
         power_off (list): sequence of (vbus, state) tuples for power off
         power_cycle (list): optional sequence for power cycle"""
+
     laa_identity = attr.ib(validator=attr.validators.instance_of(str))
     power_on = attr.ib(validator=attr.validators.instance_of(list))
     power_off = attr.ib(validator=attr.validators.instance_of(list))
@@ -33,6 +35,7 @@ class LAAPowerPort(Resource):
         default=None,
         validator=attr.validators.optional(attr.validators.instance_of(list)),
     )
+
     def __attrs_post_init__(self):
         super().__attrs_post_init__()
         for name in ("power_on", "power_off"):
@@ -44,13 +47,9 @@ class LAAPowerPort(Resource):
     def _check_power_sequence(name, seq):
         for i, entry in enumerate(seq):
             if not isinstance(entry, (list, tuple)) or len(entry) != 2:
-                raise ValueError(
-                    f"{name}[{i}] must be [vbus, state], got {entry!r}"
-                )
+                raise ValueError(f"{name}[{i}] must be [vbus, state], got {entry!r}")
             if not isinstance(entry[0], str) or not isinstance(entry[1], str):
-                raise ValueError(
-                    f"{name}[{i}] must be [str, str], got {entry!r}"
-                )
+                raise ValueError(f"{name}[{i}] must be [str, str], got {entry!r}")
 
 
 @target_factory.reg_resource
@@ -61,6 +60,7 @@ class LAAUSBGadgetMassStorage(Resource):
     Args:
         laa_identity (str): LAA identity for connection
         image (str): mass storage image filename"""
+
     laa_identity = attr.ib(validator=attr.validators.instance_of(str))
     image = attr.ib(validator=attr.validators.instance_of(str))
 
@@ -73,6 +73,7 @@ class LAAUSBPort(Resource):
     Args:
         laa_identity (str): LAA identity for connection
         usb_ports (list): list of USB port numbers to control"""
+
     laa_identity = attr.ib(validator=attr.validators.instance_of(str))
     usb_ports = attr.ib(validator=attr.validators.instance_of(list))
 
@@ -85,6 +86,7 @@ class LAAButtonPort(Resource):
     Args:
         laa_identity (str): LAA identity for connection
         buttons (list): list of button names available"""
+
     laa_identity = attr.ib(validator=attr.validators.instance_of(str))
     buttons = attr.ib(validator=attr.validators.instance_of(list))
 
@@ -96,6 +98,7 @@ class LAALed(Resource):
 
     Args:
         laa_identity (str): LAA identity for connection"""
+
     laa_identity = attr.ib(validator=attr.validators.instance_of(str))
 
 
@@ -106,6 +109,7 @@ class LAATempSensor(Resource):
 
     Args:
         laa_identity (str): LAA identity for connection"""
+
     laa_identity = attr.ib(validator=attr.validators.instance_of(str))
 
 
@@ -116,6 +120,7 @@ class LAAWattMeter(Resource):
 
     Args:
         laa_identity (str): LAA identity for connection"""
+
     laa_identity = attr.ib(validator=attr.validators.instance_of(str))
 
 
@@ -126,6 +131,5 @@ class LAAProvider(Resource):
 
     Args:
         laa_identity (str): LAA identity for connection"""
+
     laa_identity = attr.ib(validator=attr.validators.instance_of(str))
-
-

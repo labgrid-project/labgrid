@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    The IDs for the ``IMXUSBLoader`` were updated to match newer and older
+    hardware.

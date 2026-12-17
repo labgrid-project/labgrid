@@ -1,0 +1,6 @@
+---
+fixes:
+  - |
+    The ``RawNetworkInterfaceDriver`` state retrieval (used by default on
+    activation with ``manage_interface=True``) was fixed for local
+    ``NetworkInterface`` and ``USBNetworkInterface`` resources.

@@ -663,6 +663,19 @@ Workflow
 - Changes should be submitted via a `GitHub pull request
   <https://github.com/labgrid-project/labgrid/pulls>`_.
 - Try to limit each commit to a single conceptual change.
+- Use the commit message to explain *why* a change is needed, not only *what*
+  it does.
+- Prefix the commit summary with the affected subsystem (e.g.
+  ``driver/sshdriver: ...``), do not use tags like ``[feature]``.
+- When building on someone else's work, keep the original authorship and add
+  a ``Co-developed-by:`` trailer along with your ``Signed-off-by:`` for your
+  changes.
+  Do not add ``Reviewed-by:`` trailers for code you have written yourself.
+- Discuss larger or invasive changes (e.g. new public API or architectural
+  changes) with the maintainers first, e.g. in an issue or in a draft pull
+  request.
+- If your work depends on another open pull request, open a stacked draft pull
+  request and reference the base pull request in the description.
 - Add a signed-of-by line to your commits according to the *Developer's
   Certificate of Origin* (see below).
 - Check that the tests still work before submitting the pull request. Also
@@ -681,15 +694,87 @@ Code
 ~~~~
 
 - Follow the :pep:`8` style.
+- Format new and modified files with ``ruff format``, the CI checks this.
 - Use attr.ib attributes for public attributes of your drivers and resources.
 - Use `isort <https://pypi.python.org/pypi/isort>`_ to sort the import
   statements.
+
+General Contribution Guidelines
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+- New dependencies should be kept minimal (bigger attack surface, new python
+  release compatibility, packaging for
+  `meta-labgrid <https://github.com/labgrid-project/meta-labgrid/>`_,
+  `Debian <https://packages.debian.org/sid/python3-labgrid>`_ etc. becomes
+  harder).
+  Make sure new dependencies are actively maintained and their implicit
+  dependency tree is small.
+- Don't add thread-safety mechanisms, labgrid in general is not intended to be
+  used from multiple threads.
+- Tests should check meaningful behavior.
+  Tests that pass without checking anything are worse than no tests.
+- Keep the public API surface small and use explicit arguments (e.g. don't pass
+  an ``argparse.Namespace`` into library functions).
+- Use ``time.monotonic()`` for timeouts and durations.
+- Don't add new environment variables to configure the coordinator or exporter.
+- Keep backwards compatibility in mind: clients, coordinators and exporters are
+  updated independently.
+- Code specific to a lab or a test suite (e.g. custom strategies) belongs into
+  the test suite, not into the labgrid core.
+  The strategies in labgrid are meant as a reference.
+
+Driver Contribution Guidelines
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+- Do not add original code for DUT interaction, rather call external tools or
+  libraries.
+- Required tools on the exporter are expected to be installed beforehand, see
+  `device-config <https://labgrid.readthedocs.io/en/latest/man/device-config.html#tools-keys>`_
+  (Exceptions are agent code and sudo helpers, see below).
+- Support for network PDUs should be implemented in
+  `pdudaemon <https://github.com/pdudaemon/pdudaemon>`_ instead.
+- NetworkPowerDriver backends (``labgrid/driver/power/``) should (if possible)
+  set the module-level ``PORT`` variable for proxying TCP connections over SSH.
+- Agents (``labgrid/util/agents/``) can be implemented when Python code needs to
+  be executed on the exporter.
+  Agent dependencies must be documented (installable system-wide or in a
+  virtualenv pointed to by ``labgrid-python3``).
+- Implement a sudo helper (``helpers/``) when root permissions are needed for
+  command execution on exporters.
+  Sudo helpers must not require additional Python dependencies.
+- Add a new protocol if multiple drivers perform comparable actions, so they
+  follow the same unified interface.
+  Don't add a protocol for a single driver, it can still be added once a second
+  user exists.
+- Drivers must work with and without environment (``self.target.env`` is
+  ``None`` without an environment).
+- Drivers must work on local and remote resources (use
+  ``processwrapper.check_wrapped_output()`` or
+  ``self.<resource>.wrap_command()``).
+- Driver activation ``on_activate()`` → ``on_deactivate()`` →
+  ``on_activate()`` must work.
+- Driver methods requiring activation must be decorated with
+  ``@Driver.check_active``.
+- Prefer labgrid's processwrapper over subprocess if possible
+  (use ``loglevel=DEBUG`` for helper calls).
+- Use the :ref:`SSHManager <sshmanager>` and its ``SSHConnection`` (e.g.
+  ``run()``, ``put_file()``) instead of spawning your own ``ssh`` processes.
+- Use the :ref:`ProxyManager <development:ProxyManager>` to connect to network
+  services of remote resources instead of implementing your own forwarding.
+- Don't hard-code tool paths, make them configurable via the
+  `tools keys <https://labgrid.readthedocs.io/en/latest/man/device-config.html#tools-keys>`_
+  and document them there.
+- Apply ``@step()`` decorators if a method should emit a step logger message.
+  Do not overly use the decorator to keep log output somewhat readable.
 
 Documentation
 ~~~~~~~~~~~~~
 
 - Use `semantic linefeeds
   <http://rhodesmill.org/brandon/2012/one-sentence-per-line/>`_ in .rst files.
+- When adding support for new hardware, link to the product page.
+- Don't document the arguments of remote resources separately, refer to the
+  corresponding local resource instead.
 
 Building the documentation
 ++++++++++++++++++++++++++
@@ -758,7 +843,7 @@ Then you just add a line (using ``git commit -s``) saying:
   Signed-off-by: Random J Developer <random@developer.example.org>
 
 We follow `git's submission policy
-<https://www.kernel.org/pub/software/scm/git/docs/SubmittingPatches.html>` for
+<https://www.kernel.org/pub/software/scm/git/docs/SubmittingPatches.html>`_ for
 author names:
 
 Please use a known identity in the ``Signed-off-by`` trailer, since we cannot
@@ -796,7 +881,7 @@ Step Tracing
 
 The Step infrastructure already collects timing and nesting information on
 executed commands, but is currently only used in the pytest plugin or via the
-standalone StepLogger (or deprecated StepReporter).
+standalone StepLogger.
 By writing these events to a file (or sqlite database) as a trace, we can
 collect data over multiple runs for later analysis.
 This would become more useful by passing recognized events (stack traces,

@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    The ``QEMUDriver`` has gained a new ``interact()`` function to allow 
+    interactive usage from scripts, see ``examples/qemu-run.py``.

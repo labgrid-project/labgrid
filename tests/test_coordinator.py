@@ -492,7 +492,6 @@ def test_coordinator_propagate_release_identity(
     coordinator.places = {place.name: place}
     coordinator._publish_place = mocker.Mock()
     coordinator._publish_resource = mocker.Mock()
-    coordinator.save_later = mocker.Mock()
     coordinator.schedule_reservations = mocker.Mock()
     if legacy_name:
         coordinator.clients["client-peer"] = SimpleNamespace(name=legacy_name)
@@ -527,7 +526,6 @@ def test_coordinator_propagate_release_identity(
     assert requests[0].client_identity.id != owner
     assert not requests[0].HasField("place_name")
     coordinator._publish_place.assert_called_once_with(place)
-    coordinator.save_later.assert_called_once_with()
 
 
 def test_coordinator_cleanup_release_has_empty_identity():
@@ -871,3 +869,16 @@ def test_coordinator_place_set_remote_place_config_changed(coordinator, coordina
     with pytest.raises(grpc.RpcError) as excinfo:
         stub.SetPlaceRemotePlaceConfig(request)
     assert excinfo.value.code() == grpc.StatusCode.FAILED_PRECONDITION
+
+
+def test_coordinator_save_on_shutdown(coordinator, coordinator_place):
+    # stop the coordinator which just got a place via the coordinator_place fixture so it can't
+    # save within the 15 second save interval
+    coordinator.stop()
+    # start again
+    coordinator.start()
+
+    # make sure the place survived the restart
+    stub = coordinator_place
+    res = stub.GetPlace(labgrid_coordinator_pb2.GetPlaceRequest(name="test"))
+    assert res.place.name == "test"

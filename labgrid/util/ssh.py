@@ -94,9 +94,9 @@ class SSHConnectionManager:
         con = self.get(host)
         con.remove_port_forward(dest, port)
 
-    def put_file(self, host, local_file, remote_file):
+    def put_file(self, host, local_file, remote_file, *, quiet=False):
         con = self.get(host)
-        con.put_file(local_file, remote_file)
+        con.put_file(local_file, remote_file, quiet=quiet)
 
     def get_file(self, host, remote_file, local_file):
         con = self.get(host)
@@ -337,10 +337,12 @@ class SSHConnection:
         )
 
     @_check_connected
-    def put_file(self, local_file, remote_path):
+    def put_file(self, local_file, remote_path, *, quiet=False):
         """Put a file onto the remote host"""
-        complete_cmd = ["rsync", "--compress", "--sparse", "--copy-links", "--verbose", "--progress", "--times", "-e",
+        complete_cmd = ["rsync", "--compress", "--sparse", "--copy-links", "--times", "-e",
                         shlex.join(['ssh'] + self._get_ssh_args())]
+        if not quiet:
+            complete_cmd += ["--verbose", "--progress"]
         complete_cmd += [
             f"{local_file}",
             f"{self.host}:{remote_path}"

@@ -1,0 +1,4 @@
+---
+upgrade:
+  - |
+    Python 3.10 support has been dropped, Python 3.11 or newer is required.

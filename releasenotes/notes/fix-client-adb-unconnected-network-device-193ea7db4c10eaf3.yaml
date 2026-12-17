@@ -1,0 +1,6 @@
+---
+fixes:
+  - |
+    ``labgrid-client adb`` and ``labgrid-client adb scrcpy`` no longer fail for
+    `NetworkADBDevice` resources that are not connected to the local adb server
+    yet.

@@ -14,7 +14,7 @@ class Eth008DigitalOutput(Resource):
         index (str): index of the relay on the ETH008 board (1-8)
         invert (bool): whether to invert the output (default: False)
     """
+
     host = attr.ib(validator=attr.validators.instance_of(str))
-    index = attr.ib(validator=attr.validators.instance_of(str),
-                    converter=lambda x: str(int(x)))
+    index = attr.ib(validator=attr.validators.instance_of(str), converter=lambda x: str(int(x)))
     invert = attr.ib(default=False, validator=attr.validators.instance_of(bool))

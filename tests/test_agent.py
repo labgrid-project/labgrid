@@ -44,6 +44,21 @@ def subprocess_mock(mocker):
                 return original([lg_py3_env], **kwargs)
 
     mocker.patch('subprocess.Popen', run)
+    mocker.patch.object(labgrid.util.agentwrapper.sshmanager, 'get', FakeSSHConnection)
+
+
+class FakeSSHConnection:
+    def __init__(self, host):
+        self.host = host
+
+    def get_prefix(self):
+        return ['ssh', self.host]
+
+    def put_file(self, local_file, remote_path, *, quiet=False):
+        pass
+
+    def run(self, command):
+        return [], [], 0 if shutil.which('labgrid-python3') else 1
 
 def test_create(subprocess_mock):
     aw = AgentWrapper('localhost')

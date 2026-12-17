@@ -1,0 +1,8 @@
+---
+features:
+  - |
+    ``labgrid-client`` subcommands that do not need resources no longer wait for
+    the resource snapshot from the coordinator.
+upgrade:
+  - |
+    ``attrs>=22.2.0`` is now required.

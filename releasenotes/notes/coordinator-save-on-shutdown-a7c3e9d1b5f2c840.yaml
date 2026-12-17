@@ -1,0 +1,5 @@
+---
+fixes:
+  - |
+    The coordinator now saves pending changes to ``places.yaml`` when it is
+    stopped, instead of losing changes made during the last 15 seconds.

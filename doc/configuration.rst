@@ -287,6 +287,8 @@ Currently available are:
 ``tplink``
   Controls *TP-Link power strips* via `python-kasa
   <https://github.com/python-kasa/python-kasa>`_.
+  The strip is accessed via the local Kasa protocol on TCP port 9999,
+  which is forwarded via SSH if a proxy is used (e.g. with an isolated exporter).
 
 ``ubus``
   Controls *PoE switches* running OpenWrt using the
@@ -786,7 +788,7 @@ The example describes a remote SSH connection to the computer
 ``example.computer`` with the username ``root``.
 If ``username`` is omitted, labgrid will let SSH resolve the username through
 the local SSH configuration or the default SSH user selection.
-Set the optional password password property to make SSH login with a password
+Set the optional password property to make SSH login with a password
 instead of the key file.
 
 When used with ``labgrid-exporter``, the address can contain a device scope
@@ -996,8 +998,6 @@ AndroidUSBFastboot
 ~~~~~~~~~~~~~~~~~~
 An :any:`AndroidUSBFastboot` resource describes a USB device in the *Fastboot
 state*.
-Previously, this resource was named AndroidFastboot and this name still
-supported for backwards compatibility.
 
 .. code-block:: yaml
 
@@ -1019,8 +1019,6 @@ RemoteAndroidUSBFastboot
 ~~~~~~~~~~~~~~~~~~~~~~~~
 A :any:`RemoteAndroidUSBFastboot` describes a `AndroidUSBFastboot`_ resource
 available on a remote computer.
-Previously, this resource was named NetworkAndroidFastboot and this name is
-still supported for backwards compatibility.
 
 AndroidNetFastboot
 ~~~~~~~~~~~~~~~~~~
@@ -1610,6 +1608,11 @@ Arguments:
 
 Used by:
   - none
+
+RemoteUSBHub
+~~~~~~~~~~~~
+A :any:`RemoteUSBHub` resource describes a `USBHub`_ resource available on a
+remote computer.
 
 ADB
 ~~~
@@ -2208,7 +2211,7 @@ Implements:
 
 Arguments:
   - txdelay (float, default=0.0): time in seconds to wait before sending a chunk
-  - txchunk (int, default=1): number of bytes the `txdelay` should apply to
+  - txchunk (int, default=1): number of bytes the ``txdelay`` should apply to
   - timeout (float, default=3.0): time in seconds to wait for a network serial port before
     an error occurs
   - linesep (str, default="\n"): the separator when sending complete lines
@@ -2357,7 +2360,7 @@ Arguments:
   - prompt (regex, default=""): U-Boot prompt to match
   - autoboot (regex, default="stop autoboot"): autoboot message to match
   - password (str): optional, U-Boot unlock password
-  - interrupt (str, default="\\n"): string to interrupt autoboot (use ``\\x03`` for CTRL-C)
+  - interrupt (str, default="\\n"): string to interrupt autoboot (use "\\x03" for CTRL-C, important: use double quotes around hex strings)
   - init_commands (tuple): optional, tuple of commands to execute after matching the
     prompt
   - password_prompt (str, default="enter Password:"): regex to match the U-Boot password prompt
@@ -2443,7 +2446,7 @@ Arguments:
   - prompt (regex, default=""): barebox prompt to match
   - autoboot (regex, default="stop autoboot"): autoboot message to match
   - interrupt (str, default="\\x04"): string to interrupt autoboot (use "\\x03" for CTRL-c
-    or "\\n" for a newline), the default
+    or "\\n" for a newline, important: use double quotes around hex strings). The default
     `CTRL-d <https://git.pengutronix.de/cgit/barebox/commit/?id=ae482477b60e1e308327658a899358746ff2f5b>`_
     ensures barebox behaves as closely as possible to uninterrupted boots
     (for barebox >=v2025.03.0)
@@ -2474,7 +2477,7 @@ Implements:
 Arguments:
   - cmd (str): command to execute and then bind to.
   - txdelay (float, default=0.0): time in seconds to wait before sending a chunk
-  - txchunk (int, default=1): number of bytes the `txdelay` should apply to
+  - txchunk (int, default=1): number of bytes the ``txdelay`` should apply to
   - linesep (str, default="\n"): the separator when sending complete lines
 
 AndroidFastbootDriver
@@ -2607,7 +2610,7 @@ Implements:
 
 Arguments:
   - image (str): optional, key in :ref:`images <labgrid-device-config-images>` containing the path
-    of the bitstream, if not specified when calling `load()`
+    of the bitstream, if not specified when calling ``load()``
   - board (str): optional, the FPGA board identifier
   - frequency (int): optional, force a non-default programmer frequency in Hz
 
@@ -4602,28 +4605,6 @@ available which can be used for e.g. SSH access.
 Reporters
 ---------
 
-StepReporter
-~~~~~~~~~~~~
-.. warning::
-    The StepReporter is deprecated, use the `StepLogger`_ instead.
-
-The :any:`StepReporter` outputs individual labgrid steps to ``STDOUT``.
-
-.. doctest::
-
-    >>> from labgrid import StepReporter
-    >>> StepReporter.start()
-
-The Reporter can be stopped with a call to the stop function:
-
-.. doctest::
-
-    >>> from labgrid import StepReporter
-    >>> StepReporter.stop()
-
-Stopping the StepReporter if it has not been started will raise an
-AssertionError, as will starting an already started StepReporter.
-
 ConsoleLoggingReporter
 ~~~~~~~~~~~~~~~~~~~~~~
 The :any:`ConsoleLoggingReporter` outputs read calls from the console transports into
@@ -4642,7 +4623,7 @@ The Reporter can be stopped with a call to the stop function:
     >>> ConsoleLoggingReporter.stop()
 
 Stopping the ConsoleLoggingReporter if it has not been started will raise an
-AssertionError, as will starting an already started StepReporter.
+AssertionError, as will starting an already started ConsoleLoggingReporter.
 
 Loggers
 -------
@@ -5029,8 +5010,9 @@ drop_ins
    the YAML formatting.
 
 hostname
-  The hostname of the exporter host. Can be used to e.g. construct URLs to the
-  current host (``http://{{ hostname }}/``).
+  The hostname the exporter publishes for accessing resources, as set with the
+  :code:`--hostname` and :code:`--fqdn` command line options. Can be used to
+  e.g. construct URLs to the current host (``http://{{ hostname }}/``).
 
 isolated
   ``True`` or ``False``, depending on the :code:`--isolated` command line option.

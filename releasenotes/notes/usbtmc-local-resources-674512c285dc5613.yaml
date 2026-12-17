@@ -1,0 +1,7 @@
+---
+fixes:
+  - |
+    The ``USBTMCDriver`` can now be used with local ``USBTMC`` resources.
+    Previously, creating the driver failed if the device was not present yet
+    and activating it always failed, because the AgentWrapper assumed a remote
+    resource.

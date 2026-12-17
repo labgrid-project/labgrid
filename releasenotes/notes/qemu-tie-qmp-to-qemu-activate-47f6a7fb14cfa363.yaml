@@ -1,0 +1,6 @@
+---
+features:
+  - |
+    QMP monitor start and stop are now tied to the qemudriver
+    ``activate()``/``deactivate`` calls, allowing interactions with the
+    monitor before the machine is started via ``on()``.

@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    `ProcessWrapper`'s ``check_output()`` has gained a ``stderr`` argument to
+    separate or discard stderr, similar to ``subprocess``.

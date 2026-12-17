@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    Support for the Gude 8210 PDU (via SNMP) has been added as a power backend
+    ``gude8210``.

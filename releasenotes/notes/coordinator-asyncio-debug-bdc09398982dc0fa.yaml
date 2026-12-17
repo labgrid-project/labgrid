@@ -1,0 +1,5 @@
+---
+upgrade:
+  - |
+    The coordinator enables asyncio's debug mode only with ``--debug``.
+    asyncio now only logs warnings for slow tasks in debug mode.

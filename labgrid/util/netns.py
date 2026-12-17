@@ -22,7 +22,7 @@ class NSSocket(socket.socket):
 
     There are certain socket operations that must be called in the network
     namespace to work properly. Instead of making custom wrappers for thes in
-    the NetNamespace object, the NSSocket class derives from `socket.socket`,
+    the NetNamespace object, the NSSocket class derives from ``socket.socket``,
     but transparently redirects applicable socket calls into the namespace.
     This relies on the namespace tracking a mirror socket file descriptor for
     each created NSSocket, and when NSSocket forwards calls into the network
@@ -68,6 +68,9 @@ class NSSocket(socket.socket):
         err, ret = self.__netns.socket_call(self.__sockid, func, py2s(args), py2s(kwargs))
         if err != 0:
             raise OSError(*err)
+
+        # Unpickling untrusted data is generally unsafe. This is safe ONLY because "socket_call" is
+        # always issued against the local agent whose output is trusted.
         return s2py(ret)
 
     def close(self):
@@ -196,7 +199,6 @@ class NetNamespace:
                 )
             )
             stack.callback(lambda: socat.terminate())
-            stack.callback(lambda: print("A"))
             s.close()
             yield (port, password)
 

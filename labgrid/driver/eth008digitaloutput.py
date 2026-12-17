@@ -23,7 +23,10 @@ PORT = 17494  # TCP port for ETH008 (0x4456)
 @attr.s(eq=False)
 class Eth008DigitalOutputDriver(Driver, DigitalOutputProtocol):
     """Eth008DigitalOutputDriver - Driver to control individual relays on ETH008 as digital outputs"""
-    bindings = {"output": {"Eth008DigitalOutput"}, }
+
+    bindings = {
+        "output": {"Eth008DigitalOutput"},
+    }
 
     def __attrs_post_init__(self):
         super().__attrs_post_init__()
@@ -31,9 +34,7 @@ class Eth008DigitalOutputDriver(Driver, DigitalOutputProtocol):
         self._port = None
 
     def on_activate(self):
-        self._host, self._port = proxymanager.get_host_and_port(
-            self.output, force_port=PORT
-        )
+        self._host, self._port = proxymanager.get_host_and_port(self.output, force_port=PORT)
 
     def _send_tcp_command(self, command_bytes):
         """Send a command over TCP and return the response."""
@@ -61,9 +62,9 @@ class Eth008DigitalOutputDriver(Driver, DigitalOutputProtocol):
         response = self._send_tcp_command(command_bytes)
 
         # Check response: 0 for success, 1 for failure
-        if response == b'\x01':
+        if response == b"\x01":
             raise ExecutionError(f"failed to set port {index} to status {status}")
-        elif response != b'\x00':
+        elif response != b"\x00":
             raise ExecutionError(f"unexpected response from device: {response}")
 
     @Driver.check_active

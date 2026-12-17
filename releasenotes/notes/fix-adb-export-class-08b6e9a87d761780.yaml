@@ -1,0 +1,6 @@
+---
+fixes:
+  - |
+    Exported ``USBADBDevice`` resources are now announced as
+    ``RemoteUSBADBDevice`` instead of the non-existent
+    ``NetworkUSBADBDevice``, so clients can use them via a ``RemotePlace``.

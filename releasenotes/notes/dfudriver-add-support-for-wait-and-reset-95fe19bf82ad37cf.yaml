@@ -1,0 +1,6 @@
+---
+features:
+  - |
+    The `DFUDriver`'s ``download()`` has gained ``wait`` and ``reset`` keyword
+    arguments, passing ``-w``/``--wait`` and ``-R``/``--reset`` to ``dfu-util``
+    respectively.

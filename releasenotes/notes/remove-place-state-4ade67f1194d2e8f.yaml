@@ -1,0 +1,5 @@
+---
+upgrade:
+  - |
+    The old ``STATE`` and ``PLACE`` environment variables used by the client
+    have been removed.

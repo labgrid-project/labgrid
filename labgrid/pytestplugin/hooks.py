@@ -21,7 +21,6 @@ def pytest_cmdline_main(config):
             current_level = config.getoption("log_cli_level") or config.getini("log_cli_level")
         except ValueError:
             return
-        print(f"current_level: {current_level}")
 
         if isinstance(current_level, str):
             try:

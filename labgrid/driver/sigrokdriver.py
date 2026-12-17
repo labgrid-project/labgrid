@@ -411,10 +411,10 @@ class SigrokDriver(SigrokCommon):
     @Driver.check_active
     def analyze(self, args, filename=None):
         """
-        Analyzes captured data through `sigrok-cli`'s command line interface
+        Analyzes captured data through ``sigrok-cli``'s command line interface
 
         Args:
-            args: args to `sigrok-cli`
+            args: args to ``sigrok-cli``
 
         Returns:
             A dictionary containing the matched groups.

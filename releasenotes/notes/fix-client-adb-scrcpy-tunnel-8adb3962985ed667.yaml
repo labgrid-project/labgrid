@@ -1,0 +1,8 @@
+---
+fixes:
+  - |
+    ``labgrid-client adb scrcpy`` now works for `RemoteUSBADBDevice` resources
+    without an SSH proxy and no longer fails for resources from an environment
+    config.
+    With ``--proxy`` or ``LG_PROXY``, scrcpy's tunnel is now set up via that
+    proxy instead of via the proxy announced by the exporter.

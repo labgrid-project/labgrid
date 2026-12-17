@@ -43,7 +43,12 @@ extensions = ['sphinx.ext.autodoc',
               'reno.sphinxext',
               'sphinxcontrib.autoprogram',
               'sphinx.ext.autosectionlabel',
+              'sphinx.ext.intersphinx',
               'sphinx_rtd_theme']
+
+intersphinx_mapping = {
+    'pexpect': ('https://pexpect.readthedocs.io/en/stable/', None),
+}
 
 # Add any paths that contain templates here, relative to this directory.
 templates_path = ['.templates']
@@ -81,7 +86,7 @@ language = 'en'
 # List of patterns, relative to source directory, that match files and
 # directories to ignore when looking for source files.
 # This patterns also effect to html_static_path and html_extra_path
-exclude_patterns = ['.build', 'Thumbs.db', '.DS_Store', 'RELEASE.rst']
+exclude_patterns = ['.build', 'Thumbs.db', '.DS_Store', 'RELEASE.rst', 'changes-pre-26.1.rst']
 
 # The name of the Pygments (syntax highlighting) style to use.
 pygments_style = 'sphinx'
@@ -189,6 +194,9 @@ texinfo_documents = [
 # -- Options for autodoc --------------------------------------------------
 
 autodoc_member_order = 'bysource'
+# Don't document members with docstrings inherited from (third-party) base
+# classes: their formatting is outside of our control and may break the build.
+autodoc_inherit_docstrings = False
 # TODO: __annotate_func__ can be dropped once
 # https://github.com/sphinx-doc/sphinx/commit/78148440556d3e5962771c1025c85b253ccd73c8
 # is part of a sphinx release
@@ -208,6 +216,7 @@ autodoc_mock_imports = ['onewire',
 
 # -- Options for autosection ----------------------------------------------
 autosectionlabel_prefix_document = True
+suppress_warnings = ["autosectionlabel.changes"]
 
 
 from unittest.mock import Mock

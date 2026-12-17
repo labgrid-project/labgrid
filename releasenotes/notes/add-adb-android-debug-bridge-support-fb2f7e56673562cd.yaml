@@ -1,0 +1,9 @@
+---
+features:
+  - |
+    Android devices are now supported via ADB with the new `USBADBDevice`,
+    `RemoteUSBADBDevice` and `NetworkADBDevice` resources and the `ADBDriver`.
+    ``labgrid-client`` has gained the ``adb`` and ``adb scrcpy`` subcommands.
+  - |
+    The `ResetProtocol`'s ``reset()`` has gained an optional ``mode`` argument,
+    e.g. to reset into bootloader or recovery mode.

@@ -1,0 +1,5 @@
+---
+fixes:
+  - |
+    `ProcessWrapper` now kills processes after a timeout so they can't hang
+    forever.

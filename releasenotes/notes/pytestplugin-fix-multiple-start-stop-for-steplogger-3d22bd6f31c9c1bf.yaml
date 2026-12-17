@@ -1,0 +1,5 @@
+---
+fixes:
+  - |
+    The pytest plugin no longer starts the `StepLogger` multiple times with
+    nested pytest runs (e.g. pytester).

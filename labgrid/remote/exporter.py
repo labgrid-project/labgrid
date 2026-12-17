@@ -3,6 +3,7 @@ them available to other clients on the same coordinator"""
 
 import argparse
 import asyncio
+import contextlib
 import logging
 import sys
 import os
@@ -595,7 +596,6 @@ class USBGenericRemoteExport(USBGenericExport):
         self.data["cls"] = f"Remote{self.cls}".replace("Network", "")
 
 
-exports["AndroidFastboot"] = USBGenericExport
 exports["AndroidUSBFastboot"] = USBGenericRemoteExport
 exports["DFUDevice"] = USBGenericExport
 exports["IMXUSBLoader"] = USBGenericExport
@@ -870,7 +870,7 @@ class ADBExport(ResourceExport):
     def __attrs_post_init__(self):
         super().__attrs_post_init__()
         local_cls_name = self.cls
-        self.data["cls"] = f"Network{local_cls_name}"
+        self.data["cls"] = f"Remote{local_cls_name}"
         from ..resource import adb
 
         local_cls = getattr(adb, local_cls_name)
@@ -1176,10 +1176,6 @@ class Exporter:
             except Exception:  # pylint: disable=broad-except
                 traceback.print_exc(file=sys.stderr)
 
-    async def stop(self):
-        if self.poll_task is not None:
-            self.poll_task.cancel()
-
     async def add_resource(self, group_name, resource_name, cls, params):
         """Add a resource to the exporter and update status on the coordinator"""
         print(f"add resource {group_name}/{resource_name}: {cls}/{params}")
@@ -1192,14 +1188,13 @@ class Exporter:
             "params": params,
         }
         proxy_req = self.isolated
+        proxy = self.hostname if self.isolated else getfqdn()
         if issubclass(export_cls, ResourceExport):
-            res = group[resource_name] = export_cls(
-                config, host=self.hostname, proxy=getfqdn(), proxy_required=proxy_req
-            )
+            res = group[resource_name] = export_cls(config, host=self.hostname, proxy=proxy, proxy_required=proxy_req)
             res.poll()
         else:
             config["params"]["extra"] = {
-                "proxy": getfqdn(),
+                "proxy": proxy,
                 "proxy_required": proxy_req,
             }
             group[resource_name] = export_cls(config)
@@ -1221,15 +1216,15 @@ async def amain(config) -> bool:
 
     if inspect:
         inspect.exporter = exporter
+        inspect.loop = asyncio.get_running_loop()
 
-    def _stop():
-        asyncio.ensure_future(exporter.stop())
-
+    task = asyncio.current_task()
     loop = asyncio.get_event_loop()
-    loop.add_signal_handler(signal.SIGINT, _stop)
-    loop.add_signal_handler(signal.SIGTERM, _stop)
+    loop.add_signal_handler(signal.SIGINT, task.cancel)
+    loop.add_signal_handler(signal.SIGTERM, task.cancel)
 
-    await exporter.run()
+    with contextlib.suppress(asyncio.CancelledError):
+        await exporter.run()
 
 
 def main():
@@ -1261,7 +1256,8 @@ def main():
         dest="hostname",
         type=str,
         default=None,
-        help="hostname (or IP) published for accessing resources (defaults to the system hostname)",
+        help="hostname (or IP) published for accessing resources "
+        "(defaults to the system hostname, or FQDN if --fqdn or --isolated is given)",
     )
     parser.add_argument(
         "--fqdn", action="store_true", default=False, help="Use fully qualified domain name as default for hostname"
@@ -1272,7 +1268,7 @@ def main():
         "--isolated",
         action="store_true",
         default=False,
-        help="enable isolated mode (always request SSH forwards)",
+        help="enable isolated mode (always request SSH forwards, implies --fqdn)",
     )
     parser.add_argument("--pystuck", action="store_true", help="enable pystuck")
     parser.add_argument(
@@ -1286,7 +1282,7 @@ def main():
 
     config = {
         "name": args.name or gethostname(),
-        "hostname": args.hostname or (getfqdn() if args.fqdn else gethostname()),
+        "hostname": args.hostname or (getfqdn() if args.fqdn or args.isolated else gethostname()),
         "resources": args.resources,
         "coordinator": args.coordinator,
         "credentials": get_client_credentials(args.tls, args.cacert),
@@ -1297,15 +1293,11 @@ def main():
     print(f"exporter hostname: {config['hostname']}")
     print(f"resource config file: {config['resources']}")
 
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
-
     global inspect
     if args.pystuck:
         from types import SimpleNamespace
 
         inspect = SimpleNamespace()
-        inspect.loop = loop
 
         import pystuck
 

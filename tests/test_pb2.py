@@ -115,6 +115,7 @@ def test_reservation_as_from_pb2():
         allocations={
             "main": ["the-place"],
         },
+        reason="allocation was kicked",
     )
     pb2 = resold.as_pb2()
     assert pb2.owner == resold.owner
@@ -123,6 +124,7 @@ def test_reservation_as_from_pb2():
     assert pb2.filters["main"].filter == {"some": "filter"}
     assert pb2.created == resold.created
     assert pb2.timeout == resold.timeout
+    assert pb2.reason == resold.reason
 
     resnew = Reservation.from_pb2(pb2)
 
@@ -132,6 +134,7 @@ def test_reservation_as_from_pb2():
     assert resnew.filters["main"] == resold.filters["main"]
     assert resnew.created == resold.created
     assert resnew.timeout == resold.timeout
+    assert resnew.reason == resold.reason
 
 def test_resource_dict():
     params = {

@@ -2700,6 +2700,11 @@ def main():
                 session.loop.run_until_complete(session.close())
                 logging.debug("Stopping loop")
                 session.loop.close()
+            sys.stdout.flush()
+        except BrokenPipeError:
+            devnull = os.open(os.devnull, os.O_WRONLY)
+            os.dup2(devnull, sys.stdout.fileno())
+            exitcode = 1
         except (NoResourceFoundError, NoDriverFoundError, InvalidConfigError) as e:
             if args.debug:
                 traceback.print_exc(file=sys.stderr)

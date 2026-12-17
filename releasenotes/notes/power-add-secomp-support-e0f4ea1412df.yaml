@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    Support for Secomp/Value IP network PDUs (LogiLink PDU8P01 and other
+    rebranded models) has been added as a power backend ``secomp``.

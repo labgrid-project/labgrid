@@ -37,6 +37,8 @@ class UdevManager(ResourceManager):
         self.queue.put(device)
 
     def poll(self):
+        if self.queue.empty():
+            return
         timeout = Timeout(0.1)
         while not timeout.expired:
             try:

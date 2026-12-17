@@ -1,0 +1,9 @@
+---
+features:
+  - |
+    ``labgrid-client acquire`` has gained the ``--hold`` option: the client
+    keeps running and releases the place when it is interrupted or its
+    standard input is closed. If the client dies or loses its connection, the
+    coordinator releases the place after a grace period (the new
+    ``labgrid-coordinator --hold-grace`` option), unless the client resumes
+    the hold from a new connection first.

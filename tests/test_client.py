@@ -1,4 +1,5 @@
 import os
+import signal
 import re
 import sys
 import textwrap
@@ -862,3 +863,174 @@ def test_remoteplace_remote_place_config_changed_elsewhere(monkeypatch, place, t
         assert spawn.exitstatus == 0, output.strip()
         assert b"foo: overtaking" in output
         assert b"foo: overtaken" not in output
+
+
+def place_acquired_by(place_name="test"):
+    with pexpect.spawn(f'{sys.executable} -m labgrid.remote.client -p {place_name} show') as spawn:
+        spawn.expect(pexpect.EOF)
+        spawn.close()
+        assert spawn.exitstatus == 0, spawn.before.strip()
+    match = re.search(r"acquired: (\S+)", spawn.before.decode())
+    return None if match.group(1) == "None" else match.group(1)
+
+
+def wait_until(predicate, timeout=30.0):
+    deadline = time.monotonic() + timeout
+    while not predicate():
+        assert time.monotonic() < deadline, "timed out"
+        time.sleep(0.5)
+
+
+def spawn_hold(place_name="test"):
+    spawn = pexpect.spawn(f'{sys.executable} -m labgrid.remote.client -p {place_name} acquire --hold')
+    spawn.expect(f"acquired place {place_name}")
+    spawn.expect("holding place")
+    return spawn
+
+
+@pytest.mark.parametrize("end", ["sigint", "sigterm", "eof"])
+def test_place_acquire_hold(place, end):
+    spawn = spawn_hold()
+    try:
+        assert place_acquired_by() is not None
+        if end == "sigint":
+            spawn.sendintr()
+        elif end == "sigterm":
+            spawn.kill(signal.SIGTERM)
+        else:
+            spawn.sendeof()
+        spawn.expect("released place test")
+        spawn.expect(pexpect.EOF)
+        spawn.close()
+        assert spawn.exitstatus == 0, spawn.before.strip()
+        assert place_acquired_by() is None
+    finally:
+        spawn.close(force=True)
+
+
+def test_place_acquire_hold_stdin_devnull(place):
+    """A stdin which cannot be watched does not end the hold."""
+    spawn = pexpect.spawn(
+        "/bin/sh", ["-c", f"exec {sys.executable} -m labgrid.remote.client -p test acquire --hold < /dev/null"]
+    )
+    try:
+        spawn.expect("holding place")
+        time.sleep(1)
+        assert spawn.isalive()
+        assert place_acquired_by() is not None
+        spawn.kill(signal.SIGTERM)
+        spawn.expect("released place test")
+        spawn.expect(pexpect.EOF)
+    finally:
+        spawn.close(force=True)
+
+
+def test_place_acquire_hold_killed(coordinator, place):
+    coordinator.stop()
+    coordinator.args = "--hold-grace 1"
+    coordinator.start()
+
+    spawn = spawn_hold()
+    spawn.kill(signal.SIGKILL)
+    spawn.close(force=True)
+    wait_until(lambda: place_acquired_by() is None, timeout=10.0)
+
+
+def test_place_acquire_hold_coordinator_restart(coordinator, place):
+    coordinator.stop()
+    coordinator.args = "--restore-acquired --hold-grace 10"
+    coordinator.start()
+
+    spawn = spawn_hold()
+    try:
+        coordinator.stop()
+        spawn.expect("connection to the coordinator lost")
+        coordinator.start()
+        spawn.expect("hold resumed", timeout=15)
+        assert place_acquired_by() is not None
+        spawn.sendintr()
+        spawn.expect("released place test")
+        spawn.expect(pexpect.EOF)
+    finally:
+        spawn.close(force=True)
+
+
+def test_place_acquire_hold_lost_on_coordinator_restart(coordinator, place):
+    """Without --restore-acquired, a restart ends the hold and the client fails."""
+    spawn = spawn_hold()
+    try:
+        coordinator.stop()
+        coordinator.start()
+        spawn.expect("Place test is no longer held", timeout=15)
+        spawn.expect(pexpect.EOF)
+        spawn.close()
+        assert spawn.exitstatus != 0
+    finally:
+        spawn.close(force=True)
+
+
+def test_place_acquired_resources_restored_on_coordinator_restart(coordinator, place, exporter):
+    with pexpect.spawn(f'{sys.executable} -m labgrid.remote.client -p test add-match testhost/Testport/NetworkSerialPort') as spawn:
+        spawn.expect(pexpect.EOF)
+    with pexpect.spawn(f'{sys.executable} -m labgrid.remote.client -p test acquire') as spawn:
+        spawn.expect(pexpect.EOF)
+        spawn.close()
+        assert spawn.exitstatus == 0, spawn.before.strip()
+    acquired = place_acquired_by()
+
+    coordinator.stop()
+    coordinator.args = "--restore-acquired"
+    coordinator.start()
+    # the exporter exits when the coordinator goes away, restart it as systemd would
+    exporter.stop()
+    exporter.start()
+
+    assert place_acquired_by() == acquired
+
+    def resource_acquired():
+        with pexpect.spawn(f'{sys.executable} -m labgrid.remote.client -p test -v resources') as spawn:
+            spawn.expect(pexpect.EOF)
+        return b"{'acquired': 'test'," in spawn.before
+
+    # the coordinator acquires the resource again in its next synchronization
+    wait_until(resource_acquired, timeout=40.0)
+
+    with pexpect.spawn(f'{sys.executable} -m labgrid.remote.client -p test show') as spawn:
+        spawn.expect(pexpect.EOF)
+    assert b"Acquired resource 'NetworkSerialPort' (testhost/Testport/NetworkSerialPort/NetworkSerialPort)" in spawn.before
+
+
+def test_remoteplace_place_lost(place_acquire, tmpdir, isolated_resource_managers):
+    from labgrid.environment import Environment
+    from labgrid.exceptions import NoResourceFoundError
+
+    p = tmpdir.join("config.yaml")
+    p.write(
+        """
+    targets:
+      test1:
+        role: foo
+        resources:
+          RemotePlace:
+            name: test
+    """
+    )
+    e = Environment(str(p))
+    t = e.get_target("test1")
+    t.await_resources(t.resources)
+
+    with pexpect.spawn(
+        f'{sys.executable} -m labgrid.remote.client -p test release --kick',
+        env=os.environ | {"LG_USERNAME": "someoneelse"},
+    ) as spawn:
+        spawn.expect(pexpect.EOF)
+        spawn.close()
+        assert spawn.exitstatus == 0, spawn.before.strip()
+
+    try:
+        with pytest.raises(NoResourceFoundError, match="remote place test can no longer be used"):
+            t.update_resources()
+    finally:
+        # place_acquire releases the place afterwards
+        with pexpect.spawn(f'{sys.executable} -m labgrid.remote.client -p test acquire') as spawn:
+            spawn.expect(pexpect.EOF)

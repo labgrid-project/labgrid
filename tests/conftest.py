@@ -203,12 +203,16 @@ class Exporter(LabgridComponent):
 
 
 class Coordinator(LabgridComponent):
+    def __init__(self, cwd, args=""):
+        super().__init__(cwd)
+        self.args = args
+
     def start(self):
         assert self.spawn is None
         assert self.reader is None
 
         self.spawn = pexpect.spawn(
-            f'{sys.executable} -m labgrid.remote.coordinator',
+            f'{sys.executable} -m labgrid.remote.coordinator {self.args}',
             logfile=Prefixer(sys.stdout.buffer, 'coordinator'),
             cwd=self.cwd)
         try:

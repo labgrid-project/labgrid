@@ -12,6 +12,44 @@ the client.
 To get started with remote access, take a look at
 :ref:`remote-getting-started`.
 
+Holding a Place
+~~~~~~~~~~~~~~~
+
+A place acquired with ``labgrid-client acquire`` stays acquired until it is
+released explicitly, even if the client which acquired it is gone.
+If a script or CI job is killed before it releases its place, someone needs to
+run ``labgrid-client release --kick`` later.
+
+For such cases, a place can be acquired with ``--hold`` instead:
+
+.. code-block:: bash
+
+  $ labgrid-client -p board-1 acquire --hold
+  acquired place board-1
+  holding place(s) board-1, press CTRL+C or close stdin to release
+
+The client keeps running until it receives SIGINT, SIGTERM or SIGHUP, or until
+its standard input reaches end of file, and releases the place then.
+Other ``labgrid-client`` commands can use the place meanwhile.
+If the client dies or loses its connection to the coordinator, the coordinator
+releases the place once its grace period (``labgrid-coordinator
+--hold-grace``, 60 seconds by default) has passed without the client resuming
+the hold from a new connection.
+The client tries to resume the hold until it succeeds or the coordinator
+reports that the place was released.
+
+Watching standard input allows a remote holder to run ``labgrid-client`` over
+``ssh`` without a terminal: when the local side of the ssh connection is
+killed, the remote client sees end of file on its standard input.
+If standard input cannot be watched (for example ``/dev/null``), only the
+signals end the hold.
+
+A ``RemotePlace`` raises ``NoResourceFoundError`` when its place is no longer
+acquired by (or shared with) the user, so a test using it fails instead of
+accessing a board someone else may have acquired by then.
+This is checked whenever the target updates its resources (for example on
+``get_driver()`` or ``activate()``), not continuously.
+
 Place Scheduling
 ~~~~~~~~~~~~~~~~
 

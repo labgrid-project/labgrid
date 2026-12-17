@@ -136,6 +136,10 @@ class ClientSession:
 
     def __attrs_post_init__(self):
         """Actions which are executed if a connection is successfully opened."""
+        self.logger = logging.getLogger("ClientSession")
+        self._open_channel()
+
+    def _open_channel(self):
         self.stopping = asyncio.Event()
 
         # It seems since https://github.com/grpc/grpc/pull/34647, the
@@ -181,7 +185,12 @@ class ClientSession:
         self.sync_id = itertools.count(start=1)
         self.sync_events = {}
 
-        self.logger = logging.getLogger("ClientSession")
+    async def reconnect(self):
+        """Replaces a lost connection to the coordinator with a new one."""
+        await self.stop()
+        await self.close()
+        self._open_channel()
+        await self.start()
 
     async def start(self):
         """Starts receiving resource and place updates from the coordinator."""
@@ -778,20 +787,108 @@ class ClientSession:
             raise UserError(f"Match {match} has no matching remote resource")
 
     async def acquire(self):
+        hold = getattr(self.args, "hold", False)
         errors = []
+        holds = {}
         places = self.get_place_names_from_env() if self.env else [self.args.place]
         for place in places:
             try:
-                await self._acquire_place(place)
+                token = await self._acquire_place(place, release_on_disconnect=hold)
+                if hold:
+                    holds[self.get_place(place).name] = token
             except Error as e:
                 errors.append(e)
 
         if errors:
+            await self._release_holds(holds)
             if len(errors) == 1:
                 raise errors[0]
             raise ErrorGroup("Multiple errors occurred during acquire", errors)
 
-    async def _acquire_place(self, place):
+        if holds:
+            await self._hold(holds)
+
+    async def _hold(self, holds):
+        """Keep the places in holds (name: hold token) acquired until this
+        process is interrupted or its stdin is closed, then release them.
+
+        If the connection to the coordinator is lost, resume the holds from a
+        new connection.
+        The coordinator releases them if this process does not return within
+        its grace period.
+        """
+        done = asyncio.Event()
+        signals = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+        for signum in signals:
+            self.loop.add_signal_handler(signum, done.set)
+
+        stdin_fd = None
+        try:
+            fd = sys.stdin.fileno()
+            self.loop.add_reader(fd, self._read_stdin, fd, done)
+            stdin_fd = fd
+        except (AttributeError, ValueError, OSError):
+            # no stdin or one that cannot be watched (e.g. /dev/null or a file)
+            pass
+
+        try:
+            print(f"holding place(s) {', '.join(holds)}, press CTRL+C or close stdin to release")
+            while not done.is_set():
+                stopping = self.loop.create_task(self.stopping.wait())
+                finished = self.loop.create_task(done.wait())
+                await asyncio.wait((stopping, finished), return_when=asyncio.FIRST_COMPLETED)
+                stopping.cancel()
+                finished.cancel()
+                if not done.is_set():
+                    await self._resume_holds(holds, done)
+        finally:
+            for signum in signals:
+                self.loop.remove_signal_handler(signum)
+            if stdin_fd is not None:
+                self.loop.remove_reader(stdin_fd)
+
+        await self._release_holds(holds)
+
+    async def _release_holds(self, holds):
+        for name in holds:
+            try:
+                await self._release_place(name)
+            except UserError as e:
+                # e.g. someone used release --kick
+                print(f"warning: {e}", file=sys.stderr)
+
+    @staticmethod
+    def _read_stdin(fd, done):
+        try:
+            data = os.read(fd, 4096)
+        except OSError:
+            data = b""
+        if not data:
+            done.set()
+
+    async def _resume_holds(self, holds, done):
+        print("connection to the coordinator lost, resuming hold", file=sys.stderr)
+        while not done.is_set():
+            await asyncio.sleep(1.0)
+            try:
+                await self.reconnect()
+            except ServerError:
+                continue
+            try:
+                for name, token in holds.items():
+                    request = labgrid_coordinator_pb2.AcquirePlaceRequest(
+                        placename=name, release_on_disconnect=True, hold_token=token
+                    )
+                    await self.stub.AcquirePlace(request)
+            except grpc.aio.AioRpcError as e:
+                if e.code() == grpc.StatusCode.UNAVAILABLE:
+                    continue
+                raise ServerError(e.details()) from e
+            await self.sync_with_coordinator()
+            print("hold resumed", file=sys.stderr)
+            return
+
+    async def _acquire_place(self, place, release_on_disconnect=False):
         """Acquire a place, marking it unavailable for other clients"""
         place = self.get_place(place)
         if place.acquired:
@@ -811,14 +908,22 @@ class ClientSession:
         if not self.args.allow_unmatched:
             self.check_matches(place)
 
-        request = labgrid_coordinator_pb2.AcquirePlaceRequest(placename=place.name)
+        request = labgrid_coordinator_pb2.AcquirePlaceRequest(
+            placename=place.name, release_on_disconnect=release_on_disconnect
+        )
 
         try:
-            await self.stub.AcquirePlace(request)
+            response = await self.stub.AcquirePlace(request)
             await self.sync_with_coordinator()
             print(f"acquired place {place.name}")
         except grpc.aio.AioRpcError as e:
             raise ServerError(e.details())
+
+        if release_on_disconnect and not response.hold_token:
+            # an older coordinator ignores release_on_disconnect
+            await self._release_place(place.name)
+            raise ServerError("the coordinator does not support releasing places on disconnect, update it")
+        return response.hold_token
 
     async def release(self):
         errors = []
@@ -2238,6 +2343,12 @@ def get_parser(auto_doc_mode=False) -> "argparse.ArgumentParser | AutoProgramArg
     subparser = subparsers.add_parser("acquire", aliases=("lock",), help="acquire a place")
     subparser.add_argument(
         "--allow-unmatched", action="store_true", help="allow missing resources for matches when locking the place"
+    )
+    subparser.add_argument(
+        "--hold",
+        action="store_true",
+        help="keep running and release the place on exit; the coordinator also releases it if this client dies "
+        "or loses its connection",
     )
     subparser.set_defaults(func=ClientSession.acquire)
 

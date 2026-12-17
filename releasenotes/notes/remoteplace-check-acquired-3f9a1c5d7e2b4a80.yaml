@@ -1,0 +1,6 @@
+---
+features:
+  - |
+    A ``RemotePlace`` now raises ``NoResourceFoundError`` when its place is
+    no longer acquired by or shared with the user, so tests stop instead of
+    using a board someone else may have acquired.

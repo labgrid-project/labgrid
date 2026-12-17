@@ -66,12 +66,43 @@ path to TLS key (in PEM format)
 enable debug mode (deployments with a large number of exported resources
 will suffer from performance overhead)
 .TP
+.B  \-\-restore\-acquired
+keep places acquired across a restart of the coordinator, see
+ACQUIRED PLACES ACROSS RESTARTS
+.TP
+.BI \-\-hold\-grace \ SECONDS
+how long a place acquired with \fBlabgrid\-client acquire \-\-hold\fP stays
+acquired after its client disconnected, defaults to 60 seconds
+.TP
 .B  \-\-pystuck
 enable pystuck \%<https://\:github\:.com/\:alonho/\:pystuck> for debugging
 .TP
 .BI \-\-pystuck\-port \ PORT
 use a different pystuck port than 6666
 .UNINDENT
+.SS ACQUIRED PLACES ACROSS RESTARTS
+.sp
+The coordinator stores the places in \fBplaces.yaml\fP in its working directory,
+including which user has acquired them.
+By default, it does not restore the acquisitions on startup, so a restart
+releases all places.
+.sp
+With \fB\-\-restore\-acquired\fP, the coordinator restores the acquired places, the
+users they are shared with and their resources.
+The exporters reconnect after the restart and the coordinator acquires the
+resources for their places again, as it does when an exporter restarts.
+Until then, \fBlabgrid\-client show\fP lists them as orphaned resources.
+Reservations are not stored, so a place acquired through a reservation stays
+acquired, but without its reservation.
+.sp
+Places acquired with \fBlabgrid\-client acquire \-\-hold\fP are restored as well.
+Their tokens are stored in \fBholds.yaml\fP\&.
+The coordinator releases such a place if its client does not resume the hold
+within the grace period (\fB\-\-hold\-grace\fP) after the start.
+.sp
+The coordinator saves its state at most 15 seconds after a change and when it
+is stopped with SIGINT or SIGTERM.
+Changes during the last seconds before a crash may be lost.
 .SS TLS WITH A REVERSE PROXY
 .sp
 Instead of enabling TLS in \fBlabgrid\-coordinator\fP directly, a reverse proxy can

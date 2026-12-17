@@ -1,0 +1,21 @@
+---
+fixes:
+  - |
+    The ``UBootDriver`` and ``BareboxDriver`` now respect ``login_timeout``
+    when the bootloader keeps printing the autoboot or password prompt, e.g.
+    because the board is stuck in a reset loop. Previously activation could
+    hang forever in this case.
+  - |
+    The ``codec`` and ``decodeerrors`` arguments of ``run_check()`` are now
+    honoured by the ``UBootDriver``, ``SmallUBootDriver`` and
+    ``BareboxDriver``. Previously the console output was always decoded as
+    strict UTF-8, so a single invalid byte raised a ``UnicodeDecodeError``.
+  - |
+    ``wait_for()`` no longer raises a timeout error when the pattern was found
+    by a command that finished after the deadline. The sleep between attempts
+    is now cut short at the deadline.
+upgrade:
+  - |
+    The ``run()`` methods of the ``UBootDriver``, ``SmallUBootDriver`` and
+    ``BareboxDriver`` now raise an ``AssertionError`` when the driver is not at
+    the prompt, instead of silently returning ``None``.

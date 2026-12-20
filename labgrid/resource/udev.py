@@ -192,7 +192,7 @@ class USBResource(ManagedResource):
     @property
     def busnum(self):
         device = self._get_usb_device()
-        if device:
+        if device is not None:
             return int(device.properties.get('BUSNUM'))
 
         return None
@@ -200,7 +200,7 @@ class USBResource(ManagedResource):
     @property
     def devnum(self):
         device = self._get_usb_device()
-        if device:
+        if device is not None:
             return int(device.properties.get('DEVNUM'))
 
         return None
@@ -215,7 +215,7 @@ class USBResource(ManagedResource):
     @property
     def path(self):
         device = self._get_usb_device()
-        if device:
+        if device is not None:
             return str(device.sys_name)
 
         return None
@@ -223,7 +223,7 @@ class USBResource(ManagedResource):
     @property
     def vendor_id(self):
         device = self._get_usb_device()
-        if device:
+        if device is not None:
             return int(device.properties.get('ID_VENDOR_ID'), 16)
 
         return None
@@ -231,7 +231,7 @@ class USBResource(ManagedResource):
     @property
     def model_id(self):
         device = self._get_usb_device()
-        if device:
+        if device is not None:
             return int(device.properties.get('ID_MODEL_ID'), 16)
 
         return None

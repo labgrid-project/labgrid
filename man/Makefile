@@ -5,8 +5,9 @@ all: $(PAGES)
 
 compressed: $(COMPRESSED)
 
+# Keep the tracked man pages independent of the Docutils version.
 $(PAGES): %: ../doc/.build/man/%
-	cp $< $@
+	sed '2s/Docutils [^ ]* manpage writer/Docutils manpage writer/' $< > $@
 
 ../doc/.build/man/%:
 	$(MAKE) -C ../doc man

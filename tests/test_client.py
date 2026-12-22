@@ -1,8 +1,10 @@
+import asyncio
 import os
 import re
 import sys
 import textwrap
 import time
+from types import SimpleNamespace
 
 import pytest
 import pexpect
@@ -99,6 +101,36 @@ def test_get_ssh_no_username(target, mocker):
     assert resource.username is None
     session._get_driver_or_new.assert_called_once_with(target, "SSHDriver", name=None)
     assert result is driver
+
+def test_acquire_unallocated_reservation_reports_reason(mocker):
+    from labgrid.remote.client import ClientSession, UserError
+    from labgrid.remote.common import Reservation, ReservationState
+    from labgrid.remote.generated import labgrid_coordinator_pb2
+
+    class Stub:
+        async def PollReservation(self, request):
+            assert request.token == "token"
+            reservation = Reservation(
+                owner="user", id="token", state=ReservationState.waiting, reason="kicked"
+            )
+            return labgrid_coordinator_pb2.PollReservationResponse(
+                reservation=reservation.as_pb2()
+            )
+
+    session = object.__new__(ClientSession)
+    session.args = SimpleNamespace(place="+token")
+    session.stub = Stub()
+    session.get_place = mocker.Mock(
+        side_effect=UserError("place pattern +token matches nothing")
+    )
+
+    with pytest.raises(UserError) as excinfo:
+        asyncio.run(session._acquire_place("+token"))
+
+    assert str(excinfo.value) == (
+        "Error: reservation id token is not allocated to a place: kicked; "
+        "wait for a new allocation before using +token"
+    )
 
 def test_place_show(place):
     with pexpect.spawn(f'{sys.executable} -m labgrid.remote.client -p test show') as spawn:

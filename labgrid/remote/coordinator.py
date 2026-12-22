@@ -985,9 +985,7 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
         reservation_id = place.reservation
         reservation = self.reservations[reservation_id]
 
-        reservation.state = ReservationState.waiting
-        reservation.allocations.clear()
-        reservation.refresh()
+        reservation.return_to_waiting(f"place {place.name} is cooling down after acquire failure")
 
         place.reservation = None
         place.acquired = None
@@ -1013,10 +1011,15 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
             await context.abort(grpc.StatusCode.INVALID_ARGUMENT, f"Place {name} does not exist")
         if place.acquired:
             await context.abort(grpc.StatusCode.FAILED_PRECONDITION, f"Place {name} is already acquired")
+        kicked_reservation = None
         if place.reservation:
             res = self.reservations[place.reservation]
             if not res.owner == username:
-                await context.abort(grpc.StatusCode.PERMISSION_DENIED, f"Place {name} was not reserved for {username}")
+                if not request.kick:
+                    await context.abort(
+                        grpc.StatusCode.PERMISSION_DENIED, f"Place {name} was not reserved for {username}"
+                    )
+                kicked_reservation = res
 
         # FIXME use the session object instead? or something else which
         # survives disconnecting clients?
@@ -1047,6 +1050,9 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
                 grpc.StatusCode.FAILED_PRECONDITION,
                 message,
             )
+        if kicked_reservation is not None:
+            kicked_reservation.return_to_waiting(f"allocation was kicked by {username}")
+            place.reservation = None
         place.touch()
         self._publish_place(place)
         self.schedule_reservations()
@@ -1327,6 +1333,7 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
             res = self.reservations[res_id]
             res.allocations = {"main": [place_name]}
             res.state = ReservationState.allocated
+            res.reason = ""
             res.refresh()
             print(f"reservation ({res.owner}/{res.id}) is now {res.state.name}")
 

@@ -17,6 +17,12 @@ jobs:
     - name: Install python dependencies
       run: |
         python -m pip install --upgrade pip build
+    - name: Install labgrid
+      run: |
+        pip install -e ".[doc]"
+    - name: Build man pages
+      run: |
+        make -C man all
     - name: Build sdist
       run: |
         python -m build

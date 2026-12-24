@@ -1,0 +1,6 @@
+---
+fixes:
+  - |
+    Reservations are no longer allocated to places with a match that has no
+    resource, for example because the exporter is offline. They stay in
+    ``waiting`` state until a place with all of its resources is available.

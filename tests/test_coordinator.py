@@ -10,7 +10,7 @@ import pexpect
 import pytest
 import labgrid.remote.generated.labgrid_coordinator_pb2_grpc as labgrid_coordinator_pb2_grpc
 import labgrid.remote.generated.labgrid_coordinator_pb2 as labgrid_coordinator_pb2
-from labgrid.remote.common import Place, Reservation, ReservationState
+from labgrid.remote.common import Place, Reservation, ReservationState, ResourceMatch
 from labgrid.remote.coordinator import Coordinator, CoordinatorError, ExporterError, ResourceImport
 
 
@@ -641,6 +641,46 @@ def test_acquire_failure_returns_reservation_to_waiting_and_cools_place():
         assert place.reservation is None
 
     asyncio.run(run_test())
+
+
+@pytest.mark.asyncio
+async def test_reservation_skips_place_with_unmatched_resources():
+    def make_exporter(name):
+        path = (name, "group", "NetworkSerialPort", "serial")
+        return SimpleNamespace(name=name, groups={"group": {"serial": SimpleNamespace(path=path)}})
+
+    coordinator, reservation, place = make_coordinator_with_reserved_place()
+    reservation.state = ReservationState.waiting
+    reservation.allocations.clear()
+    place.reservation = None
+    place.matches.append(ResourceMatch.fromstr("offline/*/*"))
+
+    # the only place with the right tags has no resources
+    async with coordinator.lock:
+        coordinator.schedule_reservations()
+    assert reservation.state is ReservationState.waiting
+    assert place.reservation is None
+
+    # one of two matches is not enough
+    place.matches.append(ResourceMatch.fromstr("online/*/*"))
+    coordinator.exporters["online-peer"] = make_exporter("online")
+    async with coordinator.lock:
+        coordinator.schedule_reservations()
+    assert reservation.state is ReservationState.waiting
+
+    # the exporter is back
+    coordinator.exporters["offline-peer"] = make_exporter("offline")
+    async with coordinator.lock:
+        coordinator.schedule_reservations()
+    assert reservation.state is ReservationState.allocated
+    assert reservation.allocations == {"main": [place.name]}
+
+    # an allocated reservation keeps its place if the exporter goes away
+    del coordinator.exporters["offline-peer"]
+    async with coordinator.lock:
+        coordinator.schedule_reservations()
+    assert reservation.state is ReservationState.allocated
+
 
 
 def test_coordinator_get_place(coordinator, channel_stub):

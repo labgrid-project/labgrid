@@ -1293,12 +1293,23 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
                 print(f"reservation ({res.owner}/{res.id}) is now {res.state.name}")
 
         # check which places are available for allocation
+        resource_paths = [
+            resource.path
+            for exporter in self.exporters.values()
+            for group in exporter.groups.values()
+            for resource in group.values()
+        ]
         available_places = set()
         for name, place in self.places.items():
             if name in self.reservation_place_cooldowns:
                 continue
-            if place.acquired is None and place.reservation is None:
-                available_places.add(name)
+            if place.acquired is not None or place.reservation is not None:
+                continue
+            if place.unmatched(resource_paths):
+                # the client would refuse to acquire this place, for example
+                # because its exporter is offline
+                continue
+            available_places.add(name)
         assert not (available_places & allocated_places), "inconsistent allocation"
         available_places -= allocated_places
 

@@ -3,7 +3,9 @@ import argparse
 import logging
 import asyncio
 import traceback
+from collections import defaultdict
 from enum import Enum
+from fnmatch import fnmatchcase
 from functools import wraps
 import time
 from contextlib import contextmanager
@@ -1237,6 +1239,31 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
                     resources.append(serialised)
         return labgrid_coordinator_pb2.ListPlaceResourcesResponse(resources=resources)
 
+    def _get_resource_paths_by_exporter(self):
+        paths = defaultdict(list)
+        for exporter in self.exporters.values():
+            for group in exporter.groups.values():
+                for resource in group.values():
+                    paths[resource.path[0]].append(resource.path)
+        return paths
+
+    @staticmethod
+    def _has_all_resources(place, resource_paths):
+        """Return True if each match of the place has a resource.
+
+        Only the resources of exporters selected by a match are looked at, as
+        this runs while holding the lock.
+        """
+        return all(
+            any(
+                match.ismatch(path)
+                for exporter, paths in resource_paths.items()
+                if fnmatchcase(exporter, match.exporter)
+                for path in paths
+            )
+            for match in place.matches
+        )
+
     def schedule_reservations(self):
         # The primary information is stored in the reservations and the places
         # only have a copy for convenience.
@@ -1292,45 +1319,42 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
                 res.refresh()
                 print(f"reservation ({res.owner}/{res.id}) is now {res.state.name}")
 
-        # check which places are available for allocation
-        resource_paths = [
-            resource.path
-            for exporter in self.exporters.values()
-            for group in exporter.groups.values()
-            for resource in group.values()
-        ]
-        available_places = set()
-        for name, place in self.places.items():
-            if name in self.reservation_place_cooldowns:
-                continue
-            if place.acquired is not None or place.reservation is not None:
-                continue
-            if place.unmatched(resource_paths):
-                # the client would refuse to acquire this place, for example
-                # because its exporter is offline
-                continue
-            available_places.add(name)
-        assert not (available_places & allocated_places), "inconsistent allocation"
-        available_places -= allocated_places
-
         # check which reservations should be handled, ordered by priority and age
         pending_reservations = []
         for res in sorted(self.reservations.values(), key=lambda x: (-x.prio, x.created)):
             if res.state is not ReservationState.waiting:
                 continue
             pending_reservations.append(res)
+        filter_tagsets = []
+        for res in pending_reservations:
+            filter_tagsets.append(TagSet(res.id, set(res.filters["main"].items())))
+
+        # check which places are available for allocation
+        available_places = set()
+        for name, place in self.places.items():
+            if name in self.reservation_place_cooldowns:
+                continue
+            if place.acquired is None and place.reservation is None:
+                available_places.add(name)
+        assert not (available_places & allocated_places), "inconsistent allocation"
+        available_places -= allocated_places
 
         # run scheduler
+        resource_paths = self._get_resource_paths_by_exporter() if pending_reservations else {}
         place_tagsets = []
         for name in available_places:
             tags = set(self.places[name].tags.items())
             # support place names
             tags |= {("name", name)}
             # support place aliases
+            if not any(f.tags.issubset(tags) for f in filter_tagsets):
+                # no reservation is waiting for this place, so skip the resource check
+                continue
+            if not self._has_all_resources(self.places[name], resource_paths):
+                # the client would refuse to acquire this place, for example
+                # because its exporter is offline
+                continue
             place_tagsets.append(TagSet(name, tags))
-        filter_tagsets = []
-        for res in pending_reservations:
-            filter_tagsets.append(TagSet(res.id, set(res.filters["main"].items())))
         allocation = schedule(place_tagsets, filter_tagsets)
 
         # apply allocations

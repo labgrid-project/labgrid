@@ -684,6 +684,46 @@ def test_reservation_skips_place_with_unmatched_resources():
     asyncio.run(run_test())
 
 
+def test_reservation_checks_resources_only_when_needed(monkeypatch):
+    # runs with the lock held, so it must not look at every resource for every place
+    checked = []
+    ismatch = ResourceMatch.ismatch
+
+    def counting_ismatch(self, resource_path):
+        checked.append(resource_path)
+        return ismatch(self, resource_path)
+
+    monkeypatch.setattr(ResourceMatch, "ismatch", counting_ismatch)
+
+    async def run_test():
+        coordinator, reservation, place = make_coordinator_with_reserved_place()
+        reservation.allocations.clear()
+        place.reservation = None
+        place.matches.append(ResourceMatch.fromstr("rack1/*/*"))
+        for name in ("rack1", "rack2"):
+            path = (name, "group", "NetworkSerialPort", "serial")
+            coordinator.exporters[name] = SimpleNamespace(
+                name=name, groups={"group": {"serial": SimpleNamespace(path=path)}}
+            )
+        other = Place("other-place", matches=[ResourceMatch.fromstr("rack2/*/*")])
+        coordinator.places[other.name] = other
+
+        # no reservation is waiting
+        reservation.state = ReservationState.invalid
+        async with coordinator.lock:
+            coordinator.schedule_reservations()
+        assert checked == []
+
+        # only the place that fits is checked, and only its exporter
+        reservation.state = ReservationState.waiting
+        async with coordinator.lock:
+            coordinator.schedule_reservations()
+        assert reservation.allocations == {"main": [place.name]}
+        assert checked == [("rack1", "group", "NetworkSerialPort", "serial")]
+
+    asyncio.run(run_test())
+
+
 def test_coordinator_get_place(coordinator, channel_stub):
     name = "test"
     place = labgrid_coordinator_pb2.AddPlaceRequest(name=name)

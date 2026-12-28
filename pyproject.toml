@@ -57,6 +57,7 @@ doc = [
     "Sphinx>=2.0.0",
     "sphinxcontrib-autoprogram>=0.1.9",
     "reno>=4.1.0",
+    "docutils==0.22.4"  # TODO: drop once man pages are no longer tracked in git
 ]
 docker = ["docker>=5.0.2"]
 graph = ["graphviz>=0.17.0"]

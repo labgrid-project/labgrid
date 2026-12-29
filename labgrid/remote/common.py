@@ -397,7 +397,7 @@ class Place:
         A resource_path has the structure (exporter, group, cls, name).
         """
         for match in self.matches:
-            if not any([match.ismatch(resource) for resource in resource_paths]):
+            if not any(match.ismatch(resource) for resource in resource_paths):
                 return match
 
     def touch(self):

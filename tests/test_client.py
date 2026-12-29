@@ -710,6 +710,8 @@ tools:
     with pexpect.spawn(f'python -m labgrid.remote.client -c {config} -p test forward -L 8080') as spawn:
         spawn.expect('Forwarding local port 42000 to remote port 8080')
         spawn.expect(r'Waiting for CTRL\+C...')
+        # SIGINT arriving right before signal.pause() would be ignored, so wait a short while
+        time.sleep(0.5)
         spawn.sendcontrol('c')
         spawn.expect('Exiting...')
         spawn.expect(pexpect.EOF)

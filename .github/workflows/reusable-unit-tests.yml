@@ -77,6 +77,10 @@ jobs:
         report_type: test_results
         token: ${{ secrets.CODECOV_TOKEN }}
         flags: ${{ inputs.python-version }}
+    - name: Fetch upstream stable branches
+      run: |
+        # reno changelog refers to stable branches which forks usually don't have
+        git fetch https://github.com/labgrid-project/labgrid.git '+refs/heads/stable-*:refs/remotes/origin/stable-*'
     - name: Build documentation
       run: |
         make -C doc clean

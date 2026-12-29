@@ -660,16 +660,19 @@ def test_reservation_skips_place_with_unmatched_resources():
             coordinator.schedule_reservations()
         assert reservation.state is ReservationState.waiting
         assert place.reservation is None
+        assert place.name in coordinator.reservation_place_cooldowns
 
         # one of two matches is not enough
         place.matches.append(ResourceMatch.fromstr("online/*/*"))
         coordinator.exporters["online-peer"] = make_exporter("online")
+        coordinator.reservation_place_cooldowns.clear()  # the cooldown is over
         async with coordinator.lock:
             coordinator.schedule_reservations()
         assert reservation.state is ReservationState.waiting
 
         # the exporter is back
         coordinator.exporters["offline-peer"] = make_exporter("offline")
+        coordinator.reservation_place_cooldowns.clear()
         async with coordinator.lock:
             coordinator.schedule_reservations()
         assert reservation.state is ReservationState.allocated
@@ -714,7 +717,7 @@ def test_reservation_checks_resources_only_when_needed(monkeypatch):
             coordinator.schedule_reservations()
         assert checked == []
 
-        # only the place that fits is checked, and only its exporter
+        # only the picked place is checked, and only its exporter
         reservation.state = ReservationState.waiting
         async with coordinator.lock:
             coordinator.schedule_reservations()

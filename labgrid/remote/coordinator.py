@@ -1264,6 +1264,34 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
             for match in place.matches
         )
 
+    def _schedule_usable_places(self, place_tagsets, filter_tagsets):
+        """Like schedule(), but without places which lack a resource.
+
+        The client would refuse to acquire such a place, for example because its
+        exporter is offline. Only the picked places are checked, as this runs
+        while holding the lock. A place which fails the check is left out for the
+        cooldown time and the scheduler picks again.
+        """
+        resource_paths = None
+        usable = set()
+        while True:
+            allocation = schedule(place_tagsets, filter_tagsets)
+            unchecked = set(allocation.values()) - usable
+            if unchecked and resource_paths is None:
+                resource_paths = self._get_resource_paths_by_exporter()
+
+            unusable = set()
+            for name in unchecked:
+                if self._has_all_resources(self.places[name], resource_paths):
+                    usable.add(name)
+                else:
+                    unusable.add(name)
+                    self.reservation_place_cooldowns[name] = time.monotonic() + self.reservation_retry_cooldown
+
+            if not unusable:
+                return allocation
+            place_tagsets = [p for p in place_tagsets if p.name not in unusable]
+
     def schedule_reservations(self):
         # The primary information is stored in the reservations and the places
         # only have a copy for convenience.
@@ -1326,8 +1354,6 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
                 continue
             pending_reservations.append(res)
         filter_tagsets = []
-        for res in pending_reservations:
-            filter_tagsets.append(TagSet(res.id, set(res.filters["main"].items())))
 
         # check which places are available for allocation
         available_places = set()
@@ -1340,22 +1366,17 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
         available_places -= allocated_places
 
         # run scheduler
-        resource_paths = self._get_resource_paths_by_exporter() if pending_reservations else {}
         place_tagsets = []
         for name in available_places:
             tags = set(self.places[name].tags.items())
             # support place names
             tags |= {("name", name)}
             # support place aliases
-            if not any(f.tags.issubset(tags) for f in filter_tagsets):
-                # no reservation is waiting for this place, so skip the resource check
-                continue
-            if not self._has_all_resources(self.places[name], resource_paths):
-                # the client would refuse to acquire this place, for example
-                # because its exporter is offline
-                continue
             place_tagsets.append(TagSet(name, tags))
-        allocation = schedule(place_tagsets, filter_tagsets)
+        filter_tagsets = []
+        for res in pending_reservations:
+            filter_tagsets.append(TagSet(res.id, set(res.filters["main"].items())))
+        allocation = self._schedule_usable_places(place_tagsets, filter_tagsets)
 
         # apply allocations
         for res_id, place_name in allocation.items():

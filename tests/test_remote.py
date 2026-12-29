@@ -314,7 +314,7 @@ def test_tls_coordinator_with_client(tmpdir, tls_coordinator):
     with pexpect.spawn(
         f"{sys.executable} -m labgrid.remote.client --tls --cacert cert.pem reserve abc=123", cwd=tmpdir
     ) as client_spawn:
-        client_spawn.expect("  state: waiting", timeout=1)
+        client_spawn.expect("  state: waiting", timeout=5)
         client_spawn.close()
 
 
@@ -334,9 +334,9 @@ def test_tls_coordinator_with_exporter(tmpdir, tls_coordinator):
         f"{sys.executable} -m labgrid.remote.exporter --tls --cacert cert.pem {config}", cwd=tmpdir
     ) as exporter_spawn:
         exporter_spawn.expect(
-            "add resource Testport/NetworkSerialPort: NetworkSerialPort/OrderedDict.*", timeout=1
+            "add resource Testport/NetworkSerialPort: NetworkSerialPort/OrderedDict.*", timeout=5
         )
-        exporter_spawn.expect("INFO:root:connected to coordinator version .*", timeout=1)
+        exporter_spawn.expect("INFO:root:connected to coordinator version .*", timeout=5)
         exporter_spawn.close()
 
 

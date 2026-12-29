@@ -660,16 +660,19 @@ async def test_reservation_skips_place_with_unmatched_resources():
         coordinator.schedule_reservations()
     assert reservation.state is ReservationState.waiting
     assert place.reservation is None
+    assert place.name in coordinator.reservation_place_cooldowns
 
     # one of two matches is not enough
     place.matches.append(ResourceMatch.fromstr("online/*/*"))
     coordinator.exporters["online-peer"] = make_exporter("online")
+    coordinator.reservation_place_cooldowns.clear()  # the cooldown is over
     async with coordinator.lock:
         coordinator.schedule_reservations()
     assert reservation.state is ReservationState.waiting
 
     # the exporter is back
     coordinator.exporters["offline-peer"] = make_exporter("offline")
+    coordinator.reservation_place_cooldowns.clear()
     async with coordinator.lock:
         coordinator.schedule_reservations()
     assert reservation.state is ReservationState.allocated
@@ -681,6 +684,102 @@ async def test_reservation_skips_place_with_unmatched_resources():
         coordinator.schedule_reservations()
     assert reservation.state is ReservationState.allocated
 
+
+@pytest.mark.asyncio
+async def test_reservation_checks_resources_only_when_needed(monkeypatch):
+    # runs with the lock held, so it must not inspect all resources of all places
+    checked = []
+    ismatch = ResourceMatch.ismatch
+
+    def counting_ismatch(self, resource_path):
+        checked.append(resource_path)
+        return ismatch(self, resource_path)
+
+    monkeypatch.setattr(ResourceMatch, "ismatch", counting_ismatch)
+
+    coordinator, reservation, place = make_coordinator_with_reserved_place()
+    reservation.allocations.clear()
+    place.reservation = None
+    place.matches.append(ResourceMatch.fromstr("rack1/*/*"))
+    for name in ("rack2", "rack1"):
+        path = (name, "group", "NetworkSerialPort", "serial")
+        coordinator.exporters[name] = SimpleNamespace(
+            name=name, groups={"group": {"serial": SimpleNamespace(path=path)}}
+        )
+    other = Place("other-place", matches=[ResourceMatch.fromstr("rack2/*/*")])
+    coordinator.places[other.name] = other
+
+    # no reservation is waiting
+    reservation.state = ReservationState.invalid
+    async with coordinator.lock:
+        coordinator.schedule_reservations()
+    assert checked == []
+
+    # only the picked place is checked, and only its exporter
+    reservation.state = ReservationState.waiting
+    async with coordinator.lock:
+        coordinator.schedule_reservations()
+    assert reservation.allocations == {"main": [place.name]}
+    assert checked == [("rack1", "group", "NetworkSerialPort", "serial")]
+
+
+@pytest.mark.asyncio
+async def test_reservation_skips_unusable_place_and_picks_alternative(monkeypatch):
+    import labgrid.remote.coordinator as coordinator_module
+
+    coordinator, reservation, place = make_coordinator_with_reserved_place()
+    reservation.state = ReservationState.waiting
+    reservation.allocations.clear()
+    place.reservation = None
+    place.matches.append(ResourceMatch.fromstr("offline/*/*"))
+
+    alternative = Place(
+        "alternative",
+        tags={"board": "test"},
+        matches=[ResourceMatch.fromstr("online/*/*")],
+    )
+    coordinator.places[alternative.name] = alternative
+    coordinator.exporters["online-peer"] = SimpleNamespace(
+        name="online",
+        groups={"group": {"serial": SimpleNamespace(path=("online", "group", "NetworkSerialPort", "serial"))}},
+    )
+
+    real_schedule = coordinator_module.schedule
+    calls = 0
+
+    def prefer_unusable_place(places, filters):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return {filters[0].name: place.name}
+        return real_schedule(places, filters)
+
+    monkeypatch.setattr(coordinator_module, "schedule", prefer_unusable_place)
+
+    async with coordinator.lock:
+        coordinator.schedule_reservations()
+
+    assert calls == 2
+    assert place.name in coordinator.reservation_place_cooldowns
+    assert alternative.name not in coordinator.reservation_place_cooldowns
+    assert reservation.state is ReservationState.allocated
+    assert reservation.allocations == {"main": [alternative.name]}
+    assert alternative.reservation == reservation.id
+
+
+def test_place_has_resources():
+    paths = {
+        "rack1": [("rack1", "group", "NetworkSerialPort", "serial")],
+        "rack2": [("rack2", "other", "NetworkSerialPort", "other")],
+    }
+    place = Place("test", matches=[ResourceMatch.fromstr("rack1/*/*")])
+    assert place.has_resources(paths)
+
+    place.matches.append(ResourceMatch.fromstr("*/group/*/serial"))
+    assert place.has_resources(paths)
+
+    del paths["rack1"]
+    assert not place.has_resources(paths)
 
 
 def test_coordinator_get_place(coordinator, channel_stub):

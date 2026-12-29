@@ -400,6 +400,21 @@ class Place:
             if not any(match.ismatch(resource) for resource in resource_paths):
                 return match
 
+    def has_resources(self, resource_paths):
+        """Return True if each match has a matching resource.
+
+        resource_paths maps exporter names to lists of resource paths.
+        """
+        for match in self.matches:
+            if not any(
+                match.ismatch(path)
+                for exporter, paths in resource_paths.items()
+                if fnmatchcase(exporter, match.exporter)
+                for path in paths
+            ):
+                return False
+        return True
+
     def touch(self):
         self.changed = time.time()
 

@@ -1239,21 +1239,11 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
 
     def schedule_allocations(self, pending_reservations, allocated_places):
         # check which places are available for allocation
-        resource_paths = [
-            resource.path
-            for exporter in self.exporters.values()
-            for group in exporter.groups.values()
-            for resource in group.values()
-        ]
         available_places = set()
         for name, place in self.places.items():
             if name in self.reservation_place_cooldowns:
                 continue
             if place.acquired is not None or place.reservation is not None:
-                continue
-            if place.unmatched(resource_paths):
-                # the client would refuse to acquire this place, for example
-                # because its exporter is offline
                 continue
             available_places.add(name)
         assert not (available_places & allocated_places), "inconsistent allocation"
@@ -1270,7 +1260,38 @@ class Coordinator(labgrid_coordinator_pb2_grpc.CoordinatorServicer):
         filter_tagsets = []
         for res in pending_reservations:
             filter_tagsets.append(TagSet(res.id, set(res.filters["main"].items())))
-        allocation = schedule(place_tagsets, filter_tagsets)
+
+        resource_paths = {}
+        for exporter in self.exporters.values():
+            for group in exporter.groups.values():
+                for resource in group.values():
+                    resource_paths.setdefault(resource.path[0], []).append(resource.path)
+
+        usable = set()
+        rejected = set()
+        while True:
+            allocation = schedule(place_tagsets, filter_tagsets)
+            unchecked = set(allocation.values()) - usable
+            if not unchecked:
+                break
+
+            unusable = set()
+            for name in unchecked:
+                place = self.places[name]
+                if not place.has_resources(resource_paths):
+                    unusable.add(name)
+
+            if not unusable:
+                break
+
+            usable.update(unchecked - unusable)
+            rejected.update(unusable)
+            place_tagsets = [p for p in place_tagsets if p.name not in unusable]
+
+        # the client would refuse to acquire these places, for example
+        # because their exporters are offline
+        for name in rejected:
+            self.reservation_place_cooldowns[name] = time.monotonic() + self.reservation_retry_cooldown
 
         # apply allocations
         for res_id, place_name in allocation.items():

@@ -304,24 +304,21 @@ yov2s6hjFo07mz1KLoarpgWSV1BTrjA=
     return (cert_file, key_file)
 
 
-def test_tls_coordinator_with_client(tmpdir):
+@pytest.fixture
+def tls_coordinator(tmpdir, start_coordinator):
     cert, key = setup_tmp_cert_key(tmpdir)
+    return start_coordinator(f"--tls --cert {cert} --key {key}")
 
+
+def test_tls_coordinator_with_client(tmpdir, tls_coordinator):
     with pexpect.spawn(
-        f"{sys.executable} -m labgrid.remote.coordinator --tls --cert {cert} --key {key}", cwd=tmpdir
-    ) as coord_spawn:
-        coord_spawn.expect("INFO:root:Coordinator ready", timeout=1)
-
-        with pexpect.spawn(
-            f"{sys.executable} -m labgrid.remote.client --tls --cacert {cert} reserve abc=123", cwd=tmpdir
-        ) as client_spawn:
-            client_spawn.expect("  state: waiting", timeout=1)
-            client_spawn.close()
-
-        coord_spawn.close()
+        f"{sys.executable} -m labgrid.remote.client --tls --cacert cert.pem reserve abc=123", cwd=tmpdir
+    ) as client_spawn:
+        client_spawn.expect("  state: waiting", timeout=1)
+        client_spawn.close()
 
 
-def test_tls_coordinator_with_exporter(tmpdir):
+def test_tls_coordinator_with_exporter(tmpdir, tls_coordinator):
     config = "exports.yaml"
     p = tmpdir.join(config)
     p.write(
@@ -333,23 +330,14 @@ def test_tls_coordinator_with_exporter(tmpdir):
     """
     )
 
-    cert, key = setup_tmp_cert_key(tmpdir)
-
     with pexpect.spawn(
-        f"{sys.executable} -m labgrid.remote.coordinator --tls --cert {cert} --key {key}", cwd=tmpdir
-    ) as coord_spawn:
-        coord_spawn.expect("INFO:root:Coordinator ready", timeout=1)
-
-        with pexpect.spawn(
-            f"{sys.executable} -m labgrid.remote.exporter --tls --cacert {cert} {config}", cwd=tmpdir
-        ) as exporter_spawn:
-            exporter_spawn.expect(
-                "add resource Testport/NetworkSerialPort: NetworkSerialPort/OrderedDict.*", timeout=1
-            )
-            exporter_spawn.expect("INFO:root:connected to coordinator version .*", timeout=1)
-            exporter_spawn.close()
-
-        coord_spawn.close()
+        f"{sys.executable} -m labgrid.remote.exporter --tls --cacert cert.pem {config}", cwd=tmpdir
+    ) as exporter_spawn:
+        exporter_spawn.expect(
+            "add resource Testport/NetworkSerialPort: NetworkSerialPort/OrderedDict.*", timeout=1
+        )
+        exporter_spawn.expect("INFO:root:connected to coordinator version .*", timeout=1)
+        exporter_spawn.close()
 
 
 def test_get_server_credentials_not_tls():

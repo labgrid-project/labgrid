@@ -223,8 +223,12 @@ def test_sshconnection_put_file(connection_localhost, tmpdir):
 @pytest.mark.localsshmanager
 def test_sshconnection_get_file(connection_localhost, tmpdir):
 
+    remote = tmpdir.join("remote")
+    remote.write("Teststring")
     p = tmpdir.join("test")
-    connection_localhost.get_file('/tmp/test', p)
+    connection_localhost.get_file(str(remote), p)
+
+    assert p.read() == "Teststring"
 
 @pytest.mark.localsshmanager
 def test_sshconnection_cleanup(connection_localhost_no_cleanup):

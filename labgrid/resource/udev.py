@@ -37,6 +37,8 @@ class UdevManager(ResourceManager):
         self.queue.put(device)
 
     def poll(self):
+        if self.queue.empty():
+            return
         timeout = Timeout(0.1)
         while not timeout.expired:
             try:
@@ -61,6 +63,8 @@ class USBResource(ManagedResource):
     def __attrs_post_init__(self):
         self.timeout = 5.0
         self.match.setdefault('SUBSYSTEM', 'usb')
+        # process matches, SUBSYSTEM first
+        self._match_items = sorted(self.match.items(), key=lambda item: item[0] != 'SUBSYSTEM')
         super().__attrs_post_init__()
 
     def filter_match(self, device):  # pylint: disable=unused-argument
@@ -146,8 +150,7 @@ class USBResource(ManagedResource):
                     cache[key] = tuple(v for ancestor in device.ancestors for v in values(ancestor, key[1:]))
                 return value in cache[key]
 
-            # process matches, SUBSYSTEM first
-            for k, v in sorted(self.match.items(), key=lambda item: item[0] != 'SUBSYSTEM'):
+            for k, v in self._match_items:
                 if k.startswith('@'):
                     if not match_ancestors(k, v):
                         return False
@@ -189,7 +192,7 @@ class USBResource(ManagedResource):
     @property
     def busnum(self):
         device = self._get_usb_device()
-        if device:
+        if device is not None:
             return int(device.properties.get('BUSNUM'))
 
         return None
@@ -197,7 +200,7 @@ class USBResource(ManagedResource):
     @property
     def devnum(self):
         device = self._get_usb_device()
-        if device:
+        if device is not None:
             return int(device.properties.get('DEVNUM'))
 
         return None
@@ -212,7 +215,7 @@ class USBResource(ManagedResource):
     @property
     def path(self):
         device = self._get_usb_device()
-        if device:
+        if device is not None:
             return str(device.sys_name)
 
         return None
@@ -220,7 +223,7 @@ class USBResource(ManagedResource):
     @property
     def vendor_id(self):
         device = self._get_usb_device()
-        if device:
+        if device is not None:
             return int(device.properties.get('ID_VENDOR_ID'), 16)
 
         return None
@@ -228,7 +231,7 @@ class USBResource(ManagedResource):
     @property
     def model_id(self):
         device = self._get_usb_device()
-        if device:
+        if device is not None:
             return int(device.properties.get('ID_MODEL_ID'), 16)
 
         return None

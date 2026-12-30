@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    Polling udev resources without queued udev events is now cheaper, reducing
+    the idle CPU usage of exporters with many udev resources.

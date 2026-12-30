@@ -364,10 +364,10 @@ def test_start_process_simple(ssh_localhost):
 def test_start_process_timeout(ssh_localhost):
     with ssh_localhost.start_process("cat") as p:
         with pytest.raises(TIMEOUT):
-            p.read_nonblocking(100, timeout=5)
+            p.read_nonblocking(100, timeout=1)
 
         with pytest.raises(TIMEOUT):
-            p.expect("Never found", timeout=5)
+            p.expect("Never found", timeout=1)
 
 @pytest.mark.sshusername
 def test_start_process_stream(ssh_localhost):
@@ -418,7 +418,7 @@ def test_start_process_read(ssh_localhost):
 
     with ssh_localhost.start_process("cat") as p:
         with pytest.raises(TIMEOUT):
-            p.read(1, timeout=2)
+            p.read(1, timeout=1)
 
         p.write(b"ABC\n")
         assert p.read(3, timeout=10.0) == b"ABC"

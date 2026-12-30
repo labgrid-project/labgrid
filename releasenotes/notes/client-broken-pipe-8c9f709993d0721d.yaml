@@ -1,0 +1,6 @@
+---
+features:
+  - |
+    ``labgrid-client`` no longer prints a ``BrokenPipeError`` traceback
+    when the program reading its output exits early (e.g.
+    ``labgrid-client -v resources | less`` in larger deployments).

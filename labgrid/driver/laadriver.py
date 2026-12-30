@@ -20,8 +20,8 @@ from .powerdriver import PowerResetMixin
 def _get_laam():
     try:
         return import_module("laam")
-    except ModuleNotFoundError:
-        raise ModuleNotFoundError("laam package not found, install labgrid[laa]")
+    except ModuleNotFoundError as e:
+        raise ModuleNotFoundError("laam package not found, install labgrid[laa]", name="laam") from e
 
 
 @target_factory.reg_driver

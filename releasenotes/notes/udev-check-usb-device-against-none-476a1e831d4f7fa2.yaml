@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    The exporter now needs considerably less CPU time for polling available
+    USB resources.

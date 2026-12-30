@@ -1,0 +1,6 @@
+---
+features:
+  - |
+    The exporter now lets other tasks run at most every 10 ms while polling
+    its resources instead of after each unchanged resource, reducing its idle
+    CPU usage with many exported resources.

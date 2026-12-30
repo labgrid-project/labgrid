@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    Matching udev events against udev resources has been sped up for large
+    numbers of udev resources.

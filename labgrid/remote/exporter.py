@@ -12,6 +12,7 @@ import traceback
 import signal
 import shutil
 import subprocess
+import time
 from urllib.parse import urlsplit
 import warnings
 from pathlib import Path
@@ -1150,6 +1151,7 @@ class Exporter:
             await self.update_resource(group_name, resource_name)
 
     async def _poll_step(self):
+        last_yield = time.monotonic()
         for group_name, group in self.groups.items():
             for resource_name, resource in group.items():
                 if not isinstance(resource, ResourceExport):
@@ -1162,9 +1164,10 @@ class Exporter:
                     continue
                 if changed:
                     await self.update_resource(group_name, resource_name)
-                else:
+                if time.monotonic() - last_yield >= 0.01:
                     # let other tasks run, see https://github.com/python/asyncio/issues/284
                     await asyncio.sleep(0)
+                    last_yield = time.monotonic()
 
     async def poll(self):
         while True:

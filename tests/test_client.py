@@ -598,7 +598,8 @@ def test_exporter_timeout(place, exporter):
         exporter.resume_tree()
 
     # the exporter should quit by itself now
-    time.sleep(5)
+    exporter.spawn.expect(pexpect.EOF, timeout=5)
+    exporter.spawn.wait()
 
     assert not exporter.isalive()
     assert exporter.exitstatus == 100

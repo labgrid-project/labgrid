@@ -83,6 +83,8 @@ can lock that place.
 If acquiring the reserved place fails, the reservation is returned to
 ``waiting`` state and the failed place is ignored for 60 seconds before it can
 be allocated to a reservation again.
+Places with a match that has no resource, for example because the exporter is
+offline, are not allocated until the resource is available again.
 
 
 .. code-block:: bash

@@ -203,12 +203,12 @@ class Exporter(LabgridComponent):
 
 
 class Coordinator(LabgridComponent):
-    def start(self):
+    def start(self, args=""):
         assert self.spawn is None
         assert self.reader is None
 
         self.spawn = pexpect.spawn(
-            f'{sys.executable} -m labgrid.remote.coordinator',
+            f'{sys.executable} -m labgrid.remote.coordinator {args}',
             logfile=Prefixer(sys.stdout.buffer, 'coordinator'),
             cwd=self.cwd)
         try:
@@ -277,13 +277,21 @@ def serial_driver_no_name(target, serial_port, mocker):
     return s
 
 @pytest.fixture(scope='function')
-def coordinator(tmpdir):
+def start_coordinator(tmpdir):
     coordinator = Coordinator(tmpdir)
-    coordinator.start()
 
-    yield coordinator
+    def start(args=""):
+        coordinator.start(args)
+        return coordinator
 
-    coordinator.stop()
+    yield start
+
+    if coordinator.reader is not None:
+        coordinator.stop()
+
+@pytest.fixture(scope='function')
+def coordinator(start_coordinator):
+    return start_coordinator()
 
 @pytest.fixture(scope='function')
 def exporter(tmpdir, coordinator):

@@ -62,7 +62,9 @@ class AgentWrapper:
             agent_hash = hashlib.sha256(agent_data).hexdigest()
             agent_remote = os.path.join(agent_prefix, f".labgrid_agent_{agent_hash}.py")
             ssh = sshmanager.get(host)
-            ssh.put_file(agent, agent_remote, quiet=True)
+            _, _, missing = ssh.run(f"test -f {agent_remote}")
+            if missing:
+                ssh.put_file(agent, agent_remote, quiet=True)
             _, _, which = ssh.run("which labgrid-python3")
             agent_python = "labgrid-python3" if not which else "python3"
             if agent_python == "python3":

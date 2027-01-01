@@ -35,6 +35,29 @@ class _RFC2217Serial(serial.rfc2217.Serial):
                 raise ValueError(f"Not a valid timeout: {timeout!r}")
         self._timeout = timeout
 
+    # TODO: drop once https://github.com/pyserial/pyserial/issues/911 is fixed
+    # in a pyserial release
+    def _telnet_process_subnegotiation(self, suboption):
+        """Ignore a COM-PORT-OPTION answer for an option with no request
+        outstanding.
+
+        ser2net sometimes repeats its port settings right after the client
+        sets them, SERVER_SET_CONTROL included, before the client has sent
+        its first SET_CONTROL.  pySerial's check_answer() then does
+        len(None) on that option's unset value, the TypeError kills the
+        reader thread, and the next request that waits for an answer times
+        out (e.g. "timeout while waiting for option 'purge'" from
+        reset_input_buffer()).  An answer only means something for a
+        request in flight, so drop the others.
+        """
+        if suboption[0:1] == serial.rfc2217.COM_PORT_OPTION:
+            for item in self._rfc2217_options.values():
+                if item.ack_option == suboption[1:2]:
+                    if item.state != serial.rfc2217.REQUESTED:
+                        return
+                    break
+        super()._telnet_process_subnegotiation(suboption)
+
 
 @target_factory.reg_driver
 @attr.s(eq=False)

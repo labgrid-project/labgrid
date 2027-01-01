@@ -1,0 +1,13 @@
+---
+fixes:
+  - |
+    Closing an ``AgentWrapper`` whose agent has already exited, e.g. because
+    the SSH connection to the exporter was closed first, no longer raises a
+    ``BrokenPipeError``. This removes the tracebacks printed at the end of
+    ``labgrid-client`` commands using drivers with a remote agent.
+  - |
+    If an agent exits during a call, the ``AgentWrapper`` now raises an
+    ``AgentError`` with the host and the exit code instead of a
+    ``BrokenPipeError`` or ``JSONDecodeError``. Calls after ``close()`` raise
+    an ``AgentError`` as well, and closing a local agent also closes its
+    file descriptor passing socket.

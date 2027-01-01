@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    YAML is now loaded and dumped with libyaml if PyYAML was built with it,
+    which is several times faster.
